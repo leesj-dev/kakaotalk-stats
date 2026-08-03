@@ -1,0 +1,162 @@
+/*
+ * Design tokens
+ *
+ * Two modes, each independently chosen (dark is not an inversion of light).
+ * `.dark` is stamped on <html> by the theme toggle; the media query covers the
+ * OS setting. The explicit stamp must win in both directions, hence the
+ * :not(.light) guard on the media block.
+ *
+ * Chart series colours are the dataviz reference palette, re-validated against
+ * this project's own paper surfaces:
+ *   light  surface #faf7f2 → all checks PASS (4 slots below 3:1 → relief rule:
+ *                            direct labels + table view, both shipped)
+ *   dark   surface #1a1714 → all checks PASS
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---- surfaces & ink ---- */
+  --c-paper: #faf7f2;
+  --c-paper-deep: #f2ece1;
+  --c-paper-inset: #ece5d7;
+  --c-ink: #17140f;
+  --c-ink-2: #575146;
+  --c-ink-3: #8c8578;
+  --c-rule: #ddd5c6;
+  --c-rule-strong: #c4bba6;
+  --c-accent: #b8442a;
+  --c-accent-soft: #f0d9d1;
+
+  /* ---- categorical series (fixed order — never cycled, never re-ranked) ---- */
+  --c-s1: #2a78d6; /* blue    */
+  --c-s2: #eb6834; /* orange  */
+  --c-s3: #1baf7a; /* aqua    */
+  --c-s4: #eda100; /* yellow  */
+  --c-s5: #e87ba4; /* magenta */
+  --c-s6: #008300; /* green   */
+  --c-s7: #4a3aa7; /* violet  */
+  --c-s8: #e34948; /* red     */
+  --c-s-other: #a29a8a; /* the 9th+ series folds in here */
+
+  /* ---- sequential ramp (one hue, light→dark) ---- */
+  --c-seq-0: #f0ece3; /* near-zero recedes toward the surface */
+  --c-seq-1: #cde2fb;
+  --c-seq-2: #9ec5f4;
+  --c-seq-3: #6da7ec;
+  --c-seq-4: #3987e5;
+  --c-seq-5: #256abf;
+  --c-seq-6: #184f95;
+  --c-seq-7: #0d366b;
+
+  /* ---- diverging (blue ↔ red, neutral gray midpoint) ---- */
+  --c-div-neg-3: #184f95;
+  --c-div-neg-2: #3987e5;
+  --c-div-neg-1: #9ec5f4;
+  --c-div-mid: #e7e1d5;
+  --c-div-pos-1: #f3b0af;
+  --c-div-pos-2: #e34948;
+  --c-div-pos-3: #9e2726;
+
+  /* ---- chart chrome ---- */
+  --c-grid: #e6dfd1;
+  --c-axis: #cdc4b1;
+
+  /* ---- type ---- */
+  --font-body: "Wanted Sans Variable", "Wanted Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+  /* ---- motion ---- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+
+    --c-paper: #1a1714;
+    --c-paper-deep: #221e19;
+    --c-paper-inset: #2b2620;
+    --c-ink: #f7f3ec;
+    --c-ink-2: #b5aea0;
+    --c-ink-3: #8c8578;
+    --c-rule: #332e27;
+    --c-rule-strong: #4d463c;
+    --c-accent: #e07a5c;
+    --c-accent-soft: #3d2620;
+
+    --c-s1: #3987e5;
+    --c-s2: #d95926;
+    --c-s3: #199e70;
+    --c-s4: #c98500;
+    --c-s5: #d55181;
+    --c-s6: #008300;
+    --c-s7: #9085e9;
+    --c-s8: #e66767;
+    --c-s-other: #7d766a;
+
+    --c-seq-0: #24201b;
+    --c-seq-1: #0d366b;
+    --c-seq-2: #184f95;
+    --c-seq-3: #256abf;
+    --c-seq-4: #3987e5;
+    --c-seq-5: #5598e7;
+    --c-seq-6: #86b6ef;
+    --c-seq-7: #cde2fb;
+
+    --c-div-neg-3: #86b6ef;
+    --c-div-neg-2: #3987e5;
+    --c-div-neg-1: #1c5cab;
+    --c-div-mid: #35302a;
+    --c-div-pos-1: #9e2726;
+    --c-div-pos-2: #e34948;
+    --c-div-pos-3: #f3b0af;
+
+    --c-grid: #2c2721;
+    --c-axis: #433d35;
+  }
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --c-paper: #1a1714;
+  --c-paper-deep: #221e19;
+  --c-paper-inset: #2b2620;
+  --c-ink: #f7f3ec;
+  --c-ink-2: #b5aea0;
+  --c-ink-3: #8c8578;
+  --c-rule: #332e27;
+  --c-rule-strong: #4d463c;
+  --c-accent: #e07a5c;
+  --c-accent-soft: #3d2620;
+
+  --c-s1: #3987e5;
+  --c-s2: #d95926;
+  --c-s3: #199e70;
+  --c-s4: #c98500;
+  --c-s5: #d55181;
+  --c-s6: #008300;
+  --c-s7: #9085e9;
+  --c-s8: #e66767;
+  --c-s-other: #7d766a;
+
+  --c-seq-0: #24201b;
+  --c-seq-1: #0d366b;
+  --c-seq-2: #184f95;
+  --c-seq-3: #256abf;
+  --c-seq-4: #3987e5;
+  --c-seq-5: #5598e7;
+  --c-seq-6: #86b6ef;
+  --c-seq-7: #cde2fb;
+
+  --c-div-neg-3: #86b6ef;
+  --c-div-neg-2: #3987e5;
+  --c-div-neg-1: #1c5cab;
+  --c-div-mid: #35302a;
+  --c-div-pos-1: #9e2726;
+  --c-div-pos-2: #e34948;
+  --c-div-pos-3: #f3b0af;
+
+  --c-grid: #2c2721;
+  --c-axis: #433d35;
+}

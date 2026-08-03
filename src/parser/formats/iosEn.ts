@@ -1,0 +1,113 @@
+import type { ParseResult, RawMessage } from "../types";
+import {
+  BARE_SYSTEM_LINE,
+  DAY_SEPARATOR_EN,
+  SAVED_AT_EN,
+  SP,
+  hour24En,
+  localTs,
+  monthFromEnglish,
+  parseSavedAt,
+  splitAuthor,
+  splitLines,
+} from "./common";
+
+/**
+ * `Aug 2, 2022 at 10:49 PM, 안진형 : Hello`
+ * `Aug 2, 2022 at 10:49 PM: 안진형 invited 윤현승 and 이승준 .`
+ *
+ * The separator after the meridiem is the tell: a comma introduces an author,
+ * a colon means the app is talking. The space before AM/PM is U+202F — see
+ * `SP` in common.ts.
+ */
+export const IOS_EN_ANCHOR = new RegExp(
+  `^([A-Za-z]{3,9})\\.? (\\d{1,2}), (\\d{4}) at (\\d{1,2}):(\\d{2})${SP}(AM|PM)([,:]) (.*)$`,
+);
+
+export function parseIosEn(text: string): ParseResult {
+  const lines = splitLines(text);
+  const messages: RawMessage[] = [];
+  let skippedLines = 0;
+  let savedAt: number | null = null;
+
+  let openTs = 0;
+  let openSpeaker: string | null = null;
+  let openParts: string[] | null = null;
+  let lastTs = 0;
+
+  const flush = () => {
+    if (openParts === null) return;
+    while (openParts.length > 1 && openParts[openParts.length - 1] === "") openParts.pop();
+    messages.push({ ts: openTs, speaker: openSpeaker, text: openParts.join("\n") });
+    openParts = null;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    const m = IOS_EN_ANCHOR.exec(line);
+    if (m !== null) {
+      const month = monthFromEnglish(m[1]);
+      if (month > 0) {
+        flush();
+        openTs = localTs(+m[3], month, +m[2], hour24En(m[6], +m[4]), +m[5]);
+        lastTs = openTs;
+
+        if (m[7] === ":") {
+          // No author field at all — the app wrote this line.
+          openSpeaker = null;
+          openParts = [m[8]];
+        } else {
+          const split = splitAuthor(m[8]);
+          if (split === null) {
+            openSpeaker = null;
+            openParts = [m[8]];
+          } else {
+            openSpeaker = split.speaker;
+            openParts = [split.text];
+          }
+        }
+        continue;
+      }
+    }
+
+    // A deleted message keeps no header in this format, so it arrives as a bare
+    // sentence. Without this it would be welded onto the message above it.
+    if (BARE_SYSTEM_LINE.test(line)) {
+      flush();
+      messages.push({ ts: lastTs, speaker: null, text: line.trim() });
+      continue;
+    }
+
+    if (DAY_SEPARATOR_EN.test(line)) {
+      flush();
+      continue;
+    }
+
+    const saved = SAVED_AT_EN.exec(line);
+    if (saved !== null) {
+      flush();
+      if (savedAt === null) savedAt = parseSavedAt(saved[1]);
+      continue;
+    }
+
+    if (openParts !== null) {
+      openParts.push(line);
+      continue;
+    }
+
+    if (line === "") continue;
+    if (i === 0) continue; // the export names itself on the first line
+    skippedLines++;
+  }
+  flush();
+
+  return {
+    format: "ios-en",
+    // The English export opens with its own filename, not a room title.
+    roomName: null,
+    savedAt,
+    messages,
+    skippedLines,
+  };
+}

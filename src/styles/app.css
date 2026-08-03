@@ -1,0 +1,157 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/*
+ * Wanted Sans is linked from index.html rather than imported here: it lives in
+ * public/ (92 unicode-range subsets, so a page only downloads the ranges it
+ * actually renders) and linking it lets the browser fetch it in parallel with
+ * this stylesheet instead of after it.
+ */
+
+/*
+ * `inline` matters here: it makes Tailwind bake `var(--c-*)` straight into the
+ * utility instead of routing through a second variable it owns, so the
+ * light/dark swap in tokens.css reaches every utility.
+ */
+@theme inline {
+  --font-sans: var(--font-body);
+
+  --color-paper: var(--c-paper);
+  --color-paper-deep: var(--c-paper-deep);
+  --color-paper-inset: var(--c-paper-inset);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+  --color-rule: var(--c-rule);
+  --color-rule-strong: var(--c-rule-strong);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+
+  --color-s1: var(--c-s1);
+  --color-s2: var(--c-s2);
+  --color-s3: var(--c-s3);
+  --color-s4: var(--c-s4);
+  --color-s5: var(--c-s5);
+  --color-s6: var(--c-s6);
+  --color-s7: var(--c-s7);
+  --color-s8: var(--c-s8);
+  --color-s-other: var(--c-s-other);
+
+  --color-grid: var(--c-grid);
+  --color-axis: var(--c-axis);
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background-color: var(--c-paper);
+    color: var(--c-ink);
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-feature-settings: "ss01", "case";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: var(--c-accent);
+    color: var(--c-paper);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  /* Axis ticks and table figures line up; headline numbers do not want to. */
+  th,
+  td,
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /*
+   * The paper grain. One repeating turbulence tile at very low alpha — it
+   * reads as texture at arm's length and vanishes up close, which is the point.
+   */
+  .grain::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  :root.dark .grain::before {
+    opacity: 0.05;
+    mix-blend-mode: screen;
+  }
+
+  /* Editorial kicker: the small tracked label above a headline. */
+  .kicker {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--c-ink-3);
+    text-transform: uppercase;
+  }
+
+  /* Display headline: heavy, tight, optically corrected. */
+  .display {
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
+  }
+
+  .rule {
+    border: 0;
+    border-top: 1px solid var(--c-rule);
+  }
+
+  .rule-strong {
+    border: 0;
+    border-top: 1.5px solid var(--c-ink);
+  }
+}
+
+@layer utilities {
+  /* Staggered section reveal. Opt-out is honoured by the media query below. */
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    animation: reveal 0.7s var(--ease-out) forwards;
+  }
+
+  @keyframes reveal {
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

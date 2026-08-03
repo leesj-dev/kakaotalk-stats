@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="카카오톡 대화 파일을 브라우저에서 그대로 분석합니다. 파일은 기기 밖으로 나가지 않습니다." />
+  <meta name="color-scheme" content="light dark" />
+  <title>카카오톡 대화 분석기</title>
+  <!-- %BASE_URL% so a project-page deployment resolves this correctly no
+         matter which path the SPA was entered at. -->
+  <link rel="stylesheet" href="%BASE_URL%fonts/wanted-sans/WantedSansVariable.css" />
+  <script>
+    // Applied before first paint so the page never flashes the wrong mode.
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "dark" || t === "light") document.documentElement.classList.add(t);
+      } catch (e) {
+        /* private mode — fall through to the OS setting */
+      }
+    })();
+  </script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>
