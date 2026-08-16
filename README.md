@@ -1,3 +1,6 @@
+> ⚠️ **이 저장소는 더 이상 관리되지 않습니다.** 새 저장소로 이전되었습니다: **[leesj-dev/kakaotalk-stats](https://github.com/leesj-dev/kakaotalk-stats)**
+>
+> 이 저장소(`kakaotalk-stats-legacy`)는 과거 기록 보존을 위해서만 남겨둡니다.
 
 # 카카오톡 대화 분석 시각화 웹사이트
 ![](./public/images/logo/logoWhite.png)
