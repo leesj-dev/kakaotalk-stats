@@ -1,8 +1,8 @@
 {
   "files": {
-    "main.js": "/kakaotalk-stats-legacy/static/js/main.fa16b8bf.js",
-    "index.html": "/kakaotalk-stats-legacy/index.html",
-    "main.fa16b8bf.js.map": "/kakaotalk-stats-legacy/static/js/main.fa16b8bf.js.map"
+    "main.js": "/kakaotalk-stats/static/js/main.fa16b8bf.js",
+    "index.html": "/kakaotalk-stats/index.html",
+    "main.fa16b8bf.js.map": "/kakaotalk-stats/static/js/main.fa16b8bf.js.map"
   },
   "entrypoints": [
     "static/js/main.fa16b8bf.js"
