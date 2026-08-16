@@ -3,7 +3,7 @@
 내보낸 카카오톡 대화 파일을 브라우저 안에서 그대로 읽어, 한 편의 리포트로 정리합니다.
 파일은 기기 밖으로 나가지 않습니다. 백엔드가 없습니다.
 
-[kakaotalk-stats](https://github.com/leesj-dev/kakaotalk-stats)(v1)의 후속으로, 파서와 집계는
+[kakaotalk-stats](https://github.com/leesj-dev/kakaotalk-stats/tree/legacy)(v1)의 후속으로, 파서와 집계는
 새로 작성했습니다.
 
 ## 무엇이 달라졌나
