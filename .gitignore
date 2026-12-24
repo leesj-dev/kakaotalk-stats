@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.vercel
+.env*
+
+# Local only: the v1 build and generated graphs
+/build/
+/graphify-out/

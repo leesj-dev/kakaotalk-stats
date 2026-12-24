@@ -1,6 +1,6 @@
-import { extractDomains, isMedia, messageText } from "../parser";
+import { extractDomains, isMedia, Kind, messageText } from "../parser";
 import { monthIndex } from "./dates";
-import { laughterRuns, type Tokenizer } from "./tokenize";
+import { laughterRuns, TEXT_EMOTICON, type Tokenizer } from "./tokenize";
 import type { View } from "./view";
 
 export interface WordCount {
@@ -15,41 +15,48 @@ export interface DistinctiveWord extends WordCount {
   share: number;
 }
 
-export interface WordTrend {
+/** A word whose place in the conversation grew or shrank over the whole span. */
+export interface WordShift {
   word: string;
   total: number;
-  /** parts-per-10 000 of that month's tokens, aligned with `months` */
-  share: number[];
-  /** month index where the word first sustained use */
-  since: number;
-  /** month index where the word was last in sustained use */
-  until: number;
-  /** how much later use exceeds earlier use, −1 … 1 */
-  rise: number;
+  /** when it settled in (rising) or dropped out (falling); null at the very edge */
+  month: number | null;
 }
 
 export interface LaughterProfile {
-  /** share of this speaker's messages containing ㅋ/ㅎ/ㅠ/ㅜ */
+  /** share of this speaker's text messages containing ㅋ or ㅎ */
   rate: number;
-  /** mean run length, e.g. ㅋㅋㅋ → 3 */
+  /** share containing ㅠ or ㅜ */
+  tearRate: number;
+  /** mean run length of ㅋ/ㅎ, e.g. ㅋㅋㅋ → 3 */
   meanLength: number;
   /** run-length histogram, index 0 = length 1, capped at 10+ */
   histogram: Uint32Array;
+  /** every ㅋ and ㅎ they typed */
+  letters: number;
+  /** their longest single run */
+  longest: number;
+}
+
+/** What one month talked about that the others did not. */
+export interface MonthWords {
+  month: number;
+  words: WordCount[];
 }
 
 export interface WordReport {
   mode: Tokenizer["mode"];
-  months: number[];
   /** total noun tokens per speaker */
   tokenTotals: Uint32Array;
-  /** distinct nouns per speaker */
-  vocabulary: Uint32Array;
+  /** distinct nouns expected in a sample of `VOCABULARY_SAMPLE`; NaN below that */
+  vocabulary: Float64Array;
   top: WordCount[];
   topPerSpeaker: WordCount[][];
   distinctive: DistinctiveWord[][];
-  trends: WordTrend[];
-  emerging: WordTrend[];
-  fading: WordTrend[];
+  rising: WordShift[];
+  falling: WordShift[];
+  /** months with something of their own to say, in order */
+  monthly: MonthWords[];
   emojiTop: WordCount[];
   emojiPerSpeaker: WordCount[][];
   laughter: LaughterProfile[];
@@ -57,11 +64,21 @@ export interface WordReport {
 }
 
 const TOP_N = 30;
-const TREND_WORDS = 200;
+const SHIFT_CANDIDATES = 400;
+const SHIFTS_SHOWN = 12;
 /** Prior strength for the log-odds ratio. Larger = more shrinkage. */
 const PRIOR = 500;
 
-const EMOJI = /\p{Extended_Pictographic}/u;
+/**
+ * Everyone's distinct-word count is measured on a sample of this many tokens.
+ * Dividing distinct by total instead rewards silence: the ratio falls as anyone
+ * talks more, so the quietest person always won.
+ */
+export const VOCABULARY_SAMPLE = 500;
+
+/** Flags are pairs of regional indicators, which are not pictographic. */
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+const NOT_EMOJI = /^[©®™]/;
 /** Variation selectors 15/16 — the "text vs emoji presentation" markers. */
 const VARIATION = /[︎️]/g;
 
@@ -76,13 +93,17 @@ function emojiKey(segment: string): string {
 }
 
 function countEmoji(text: string, into: Map<string, number>): number {
-  if (!EMOJI.test(text)) return 0;
   let found = 0;
+  for (const [name] of text.matchAll(TEXT_EMOTICON)) {
+    into.set(name, (into.get(name) ?? 0) + 1);
+    found++;
+  }
+  if (!EMOJI.test(text)) return found;
   // Segment by grapheme so a ZWJ sequence (👩‍👩‍👧) counts as one emoji.
   const segmenter = getSegmenter();
   if (segmenter !== null) {
     for (const { segment } of segmenter.segment(text)) {
-      if (!EMOJI.test(segment)) continue;
+      if (!EMOJI.test(segment) || NOT_EMOJI.test(segment)) continue;
       const key = emojiKey(segment);
       into.set(key, (into.get(key) ?? 0) + 1);
       found++;
@@ -90,7 +111,7 @@ function countEmoji(text: string, into: Map<string, number>): number {
     return found;
   }
   for (const ch of text) {
-    if (!EMOJI.test(ch)) continue;
+    if (!EMOJI.test(ch) || NOT_EMOJI.test(ch)) continue;
     const key = emojiKey(ch);
     into.set(key, (into.get(key) ?? 0) + 1);
     found++;
@@ -124,7 +145,7 @@ function foldKey(word: string): string {
  * happens after counting rather than inside the tokenizer so the display form
  * survives — the key becomes `digitalt`, the label stays `digitalT`.
  */
-function foldCounts(counts: Map<string, number>): {
+export function foldCounts(counts: Map<string, number>): {
   counts: Map<string, number>;
   display: Map<string, string>;
 } {
@@ -152,7 +173,7 @@ function topOf(counts: Map<string, number>, n: number): WordCount[] {
 
 export function analyzeWords(
   view: View,
-  tokenizer: Tokenizer,
+  tokenizer: { mode: Tokenizer["mode"]; nouns(text: string, i: number): readonly string[] },
   speakerCount: number,
   onProgress?: (done: number, total: number) => void,
 ): WordReport {
@@ -172,35 +193,40 @@ export function analyzeWords(
   const emojiAll = new Map<string, number>();
 
   const laughMessages = new Uint32Array(speakerCount);
+  const tearMessages = new Uint32Array(speakerCount);
   const laughRuns = new Uint32Array(speakerCount);
   const laughLengthTotal = new Uint32Array(speakerCount);
+  const laughLongest = new Uint32Array(speakerCount);
   const laughHistogram = Array.from({ length: speakerCount }, () => new Uint32Array(10));
   const speechMessages = new Uint32Array(speakerCount);
 
   const domains = new Map<string, number>();
-
-  // Month-by-word counts, kept only for words that end up in the trend list.
-  const monthSeen = new Set<number>();
-  const monthWordCounts = new Map<number, Map<string, number>>();
-  const monthTokenTotals = new Map<number, number>();
+  const byMonth = new Map<number, Map<string, number>>();
 
   const PROGRESS_EVERY = 20_000;
 
   for (let k = 0; k < idx.length; k++) {
     const i = idx[k];
     const s = corpus.speaker[i];
-    speechMessages[s]++;
+    if (k % PROGRESS_EVERY === 0) onProgress?.(k, idx.length);
 
     const text = messageText(corpus, i);
 
     for (const d of extractDomains(text)) domains.set(d, (domains.get(d) ?? 0) + 1);
 
+    // Placeholders and file names carry no language; letting them through is how
+    // v1 ended up ranking "사진" as a top keyword, and `파일: ㅋㅋ.jpg` as a laugh.
+    if (isMedia(corpus.kind[i]) || corpus.kind[i] === Kind.Link) continue;
+    speechMessages[s]++;
+
+    if (/[ㅠㅜ]/.test(text)) tearMessages[s]++;
     const runs = laughterRuns(text);
     if (runs.length > 0) {
       laughMessages[s]++;
       for (const run of runs) {
         laughRuns[s]++;
         laughLengthTotal[s] += run.length;
+        laughLongest[s] = Math.max(laughLongest[s], run.length);
         laughHistogram[s][Math.min(run.length, 10) - 1]++;
       }
     }
@@ -208,42 +234,28 @@ export function analyzeWords(
     countEmoji(text, emojiPer[s]);
     countEmoji(text, emojiAll);
 
-    // Media placeholders carry no language; letting them through is how v1
-    // ended up ranking "사진" as a top keyword.
-    if (isMedia(corpus.kind[i])) continue;
-
-    const nouns = tokenizer.nouns(text);
+    const nouns = tokenizer.nouns(text, i);
     if (nouns.length === 0) continue;
 
-    const m = monthIndex(corpus.ts[i]);
-    monthSeen.add(m);
-    let mWords = monthWordCounts.get(m);
-    if (mWords === undefined) {
-      mWords = new Map<string, number>();
-      monthWordCounts.set(m, mWords);
-    }
-    monthTokenTotals.set(m, (monthTokenTotals.get(m) ?? 0) + nouns.length);
-
     const mine = perSpeaker[s];
+    const month = monthIndex(corpus.ts[i]);
+    let ours = byMonth.get(month);
+    if (ours === undefined) byMonth.set(month, (ours = new Map()));
     for (const word of nouns) {
+      ours.set(word, (ours.get(word) ?? 0) + 1);
       mine.set(word, (mine.get(word) ?? 0) + 1);
       overall.set(word, (overall.get(word) ?? 0) + 1);
-      mWords.set(word, (mWords.get(word) ?? 0) + 1);
     }
     tokenTotals[s] += nouns.length;
-
-    if (k % PROGRESS_EVERY === 0) onProgress?.(k, idx.length);
   }
   onProgress?.(idx.length, idx.length);
 
   // Fold case-only variants before any ranking. Everything downstream — the
-  // top list, the per-person log-odds, the monthly trends — keys off the folded
+  // top list, the per-person log-odds — keys off the folded
   // form so the same word cannot occupy several slots.
   const overallFolded = foldCounts(overall);
   const label = (key: string) => overallFolded.display.get(key) ?? key;
   const perSpeakerFolded = perSpeaker.map((m) => foldCounts(m).counts);
-  const monthFolded = new Map<number, Map<string, number>>();
-  for (const [m, words] of monthWordCounts) monthFolded.set(m, foldCounts(words).counts);
 
   const grandTotal = tokenTotals.reduce((a, b) => a + b, 0);
 
@@ -273,7 +285,8 @@ export function analyzeWords(
         const delta = Math.log(mineOdds) - Math.log(theirOdds);
         const variance = 1 / (y_iw + alpha) + 1 / (otherCount + alpha);
         const z = delta / Math.sqrt(variance);
-        if (z <= 0) continue;
+        // A room with a single word has nothing to set it against, and z is NaN.
+        if (!(z > 0 && Number.isFinite(z))) continue;
 
         scored.push({ word: label(word), count: y_iw, score: z, share: y_iw / n_i });
       }
@@ -283,79 +296,31 @@ export function analyzeWords(
     distinctive.push(scored.slice(0, TOP_N));
   }
 
-  // ---- trends ----
-  const months = [...monthSeen].sort((a, b) => a - b);
-  const filledMonths: number[] = [];
-  if (months.length > 0) {
-    for (let m = months[0]; m <= months[months.length - 1]; m++) filledMonths.push(m);
-  }
-
-  const trendCandidates = topOf(overallFolded.counts, TREND_WORDS);
-  const trends: WordTrend[] = trendCandidates.map(({ word: key, count }) => {
-    const word = label(key);
-    const share = filledMonths.map((m) => {
-      const total = monthTokenTotals.get(m) ?? 0;
-      if (total === 0) return 0;
-      return ((monthFolded.get(m)?.get(key) ?? 0) / total) * 10_000;
-    });
-
-    const half = Math.floor(share.length / 2);
-    const early = share.slice(0, half);
-    const late = share.slice(half);
-    const earlyMean = early.length === 0 ? 0 : early.reduce((a, b) => a + b, 0) / early.length;
-    const lateMean = late.length === 0 ? 0 : late.reduce((a, b) => a + b, 0) / late.length;
-    const rise =
-      earlyMean + lateMean === 0 ? 0 : (lateMean - earlyMean) / (lateMean + earlyMean);
-
-    // "Since"/"until" = the first and last month the word reached a fifth of
-    // its peak use, which reads as the span it was actually in circulation.
-    const peak = Math.max(...share, 0);
-    let since = filledMonths[0] ?? 0;
-    let until = filledMonths[filledMonths.length - 1] ?? 0;
-    for (let i = 0; i < share.length; i++) {
-      if (share[i] >= peak * 0.2 && share[i] > 0) {
-        since = filledMonths[i];
-        break;
-      }
-    }
-    for (let i = share.length - 1; i >= 0; i--) {
-      if (share[i] >= peak * 0.2 && share[i] > 0) {
-        until = filledMonths[i];
-        break;
-      }
-    }
-
-    return { word, total: count, share, since, until, rise };
-  });
-
-  const enoughMonths = filledMonths.length >= 4;
-  const emerging = trends
-    .filter((t) => t.rise > 0.35 && t.total >= 25 && enoughMonths)
-    .sort((a, b) => b.rise * Math.sqrt(b.total) - a.rise * Math.sqrt(a.total))
-    .slice(0, 12);
-
-  // The mirror image: words the group used to say and stopped saying.
-  const fading = trends
-    .filter((t) => t.rise < -0.35 && t.total >= 25 && enoughMonths)
-    .sort((a, b) => a.rise * Math.sqrt(a.total) - b.rise * Math.sqrt(b.total))
-    .slice(0, 12);
+  const { rising, falling } = findShifts(byMonth, topOf(overallFolded.counts, SHIFT_CANDIDATES), label);
 
   // ---- laughter ----
   const laughter: LaughterProfile[] = [];
   for (let s = 0; s < speakerCount; s++) {
     laughter.push({
       rate: speechMessages[s] === 0 ? 0 : laughMessages[s] / speechMessages[s],
+      tearRate: speechMessages[s] === 0 ? 0 : tearMessages[s] / speechMessages[s],
       meanLength: laughRuns[s] === 0 ? 0 : laughLengthTotal[s] / laughRuns[s],
       histogram: laughHistogram[s],
+      letters: laughLengthTotal[s],
+      longest: laughLongest[s],
     });
   }
 
-  const vocabulary = new Uint32Array(speakerCount);
-  for (let s = 0; s < speakerCount; s++) vocabulary[s] = perSpeakerFolded[s].size;
+  const vocabulary = new Float64Array(speakerCount).fill(Number.NaN);
+  for (let s = 0; s < speakerCount; s++) {
+    if (tokenTotals[s] < VOCABULARY_SAMPLE) continue;
+    const missed = 1 - VOCABULARY_SAMPLE / tokenTotals[s];
+    vocabulary[s] = 0;
+    for (const n of perSpeakerFolded[s].values()) vocabulary[s] += 1 - missed ** n;
+  }
 
   return {
     mode: tokenizer.mode,
-    months: filledMonths,
     tokenTotals,
     vocabulary,
     top: topOf(overallFolded.counts, TOP_N).map((w) => ({ ...w, word: label(w.word) })),
@@ -363,12 +328,123 @@ export function analyzeWords(
       topOf(m, TOP_N).map((w) => ({ ...w, word: label(w.word) })),
     ),
     distinctive,
-    trends,
-    emerging,
-    fading,
+    rising,
+    falling,
+    monthly: wordsOfMonths(byMonth, overallFolded.counts, grandTotal, label),
     emojiTop: topOf(emojiAll, 16),
     emojiPerSpeaker: emojiPer.map((m) => topOf(m, 8)),
     laughter,
     domains: topOf(domains, 12),
   };
+}
+
+/**
+ * z-score of the log-odds that a word belongs to one part of the conversation:
+ * `n` of its `all` uses fell among the `said` words of that part.
+ */
+export function logOdds(n: number, said: number, all: number, grandTotal: number): number {
+  const alpha = PRIOR * (all / grandTotal);
+  const here = (n + alpha) / (said + PRIOR - n - alpha);
+  const there = (all - n + alpha) / (grandTotal - said + PRIOR - (all - n) - alpha);
+  return Math.log(here / there) / Math.sqrt(1 / (n + alpha) + 1 / (all - n + alpha));
+}
+
+/** The words each month leaned on, by the same log-odds as one person's words. */
+function wordsOfMonths(
+  byMonth: Map<number, Map<string, number>>,
+  overall: Map<string, number>,
+  grandTotal: number,
+  label: (key: string) => string,
+): MonthWords[] {
+  if (byMonth.size < 2) return [];
+  return [...byMonth]
+    .sort((a, b) => a[0] - b[0])
+    .map(([month, raw]) => {
+      const counts = foldCounts(raw).counts;
+      const said = [...counts.values()].reduce((a, b) => a + b, 0);
+      const words = [...counts]
+        .filter(([, n]) => n >= 5)
+        .map(([key, n]) => {
+          return { word: label(key), count: n, z: logOdds(n, said, overall.get(key) ?? n, grandTotal) };
+        })
+        .filter((w) => w.z >= 2)
+        .sort((a, b) => b.z - a.z)
+        .slice(0, 4)
+        .map(({ word, count }) => ({ word, count }));
+      return { month, words };
+    })
+    .filter((m) => m.words.length > 0);
+}
+
+/**
+ * Words the group took up, and words it dropped.
+ *
+ * Compares how often a word came up in the first and the second half of the
+ * span, per word said, so a busier half does not win by itself. The busiest
+ * month of the half that leads is left out: a word that owes its lead to one
+ * month is a craze or a topic, and `buzz.ts` already finds those. A half of two
+ * months is too short to give one up.
+ */
+function findShifts(
+  byMonth: Map<number, Map<string, number>>,
+  candidates: WordCount[],
+  label: (key: string) => string,
+): { rising: WordShift[]; falling: WordShift[] } {
+  const seen = [...byMonth.keys()].sort((a, b) => a - b);
+  const first = seen[0];
+  const span = seen.length === 0 ? 0 : seen[seen.length - 1] - first + 1;
+  if (span < 4) return { rising: [], falling: [] };
+
+  const counts = Array.from({ length: span }, (_, m) => foldCounts(byMonth.get(first + m) ?? new Map()).counts);
+  const tokens = counts.map((c) => [...c.values()].reduce((a, b) => a + b, 0));
+  const typical = tokens.reduce((a, b) => a + b, 0) / span;
+  const half = Math.floor(span / 2);
+
+  const rate = (uses: number[], from: number, to: number, skip: number) => {
+    let used = 0;
+    let said = 0;
+    for (let m = from; m < to; m++) {
+      if (m === skip) continue;
+      used += uses[m];
+      said += tokens[m];
+    }
+    return said === 0 ? 0 : used / said;
+  };
+
+  const rising: Array<WordShift & { score: number }> = [];
+  const falling: Array<WordShift & { score: number }> = [];
+  for (const { word: key, count: total } of candidates) {
+    if (total < 25) continue;
+    const uses = counts.map((c) => c.get(key) ?? 0);
+    const grew = rate(uses, half, span, -1) > rate(uses, 0, half, -1);
+    const [from, to] = grew ? [half, span] : [0, half];
+    const busiest = uses.indexOf(Math.max(...uses.slice(from, to)), from);
+    const lead = rate(uses, from, to, half >= 3 ? busiest : -1);
+    const other = grew ? rate(uses, 0, half, -1) : rate(uses, half, span, -1);
+    const change = lead + other === 0 ? 0 : (lead - other) / (lead + other);
+    if (change <= 0.35) continue;
+
+    // In use = at least a fifth of its peak. Months with hardly any talk are
+    // left out of the peak, or two uses among ten words would set it.
+    const shares = uses.map((n, m) => (tokens[m] < typical * 0.2 ? 0 : n / tokens[m]));
+    const enough = Math.max(...shares) * 0.2;
+    const since = shares.findIndex((v) => v > 0 && v >= enough);
+    const until = shares.findLastIndex((v) => v > 0 && v >= enough);
+    const at = grew ? since : until;
+    const edge = grew ? 0 : span - 1;
+
+    (grew ? rising : falling).push({
+      word: label(key),
+      total,
+      month: at < 0 || at === edge ? null : first + at,
+      score: change * Math.sqrt(total),
+    });
+  }
+
+  const best = (list: Array<WordShift & { score: number }>) =>
+    list
+      .sort((a, b) => b.score - a.score)
+      .slice(0, SHIFTS_SHOWN)
+      .map(({ word, total, month }) => ({ word, total, month }));
+  return { rising: best(rising), falling: best(falling) };
 }

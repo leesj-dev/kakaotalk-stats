@@ -10,9 +10,9 @@ export type SourceFormat = "android" | "ios" | "ios-en" | "pc-txt" | "csv";
 export const SOURCE_LABEL: Record<SourceFormat, string> = {
   android: "안드로이드",
   ios: "아이폰",
-  "ios-en": "아이폰 (영문)",
-  "pc-txt": "PC",
-  csv: "PC (CSV)",
+  "ios-en": "휴대폰 (영문)",
+  "pc-txt": "Windows",
+  csv: "macOS (CSV)",
 };
 
 /**

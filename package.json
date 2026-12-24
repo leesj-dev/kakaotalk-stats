@@ -1,20 +1,21 @@
 {
-  "name": "kakaotalk-stats-v2",
+  "name": "kakaotalk-stats",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
+  "license": "MIT",
   "type": "module",
-  "homepage": "https://leesj.me/kakaotalk-stats-v2",
+  "homepage": "https://kakaotalk.leesj.me",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview",
-    "predeploy": "BASE_PATH=/kakaotalk-stats-v2/ npm run build",
-    "deploy": "gh-pages -d dist"
+    "schema:lock": "SCHEMA_LOCK=update vitest run tests/schema.test.ts",
+    "preview": "vite preview"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
     "comlink": "^4.4.2",
     "d3-chord": "^3.0.1",
     "garu-ko": "^0.9.12",
@@ -32,10 +33,9 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",
     "@vitest/coverage-v8": "^4.1.10",
-    "gh-pages": "^6.3.0",
     "oxlint": "^1.75.0",
     "tailwindcss": "^4.3.3",
-    "typescript": "~6.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.2.0",
     "vitest": "^4.1.10"
   }

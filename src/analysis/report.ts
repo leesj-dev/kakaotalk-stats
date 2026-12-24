@@ -1,26 +1,21 @@
-import { Kind, NO_SPEAKER, isSystem, type Corpus, type SourceFormat } from "../parser";
+import { isMedia, type Corpus, type SourceFormat } from "../parser";
+import { analyzeBuzz, type BuzzReport } from "./buzz";
+import { analyzeChronicle, type ChronicleEvent } from "./chronicle";
+import { analyzeClusters, type WordCluster } from "./clusters";
+import { analyzeExpressions, EXPRESSIONS, type ExpressionId, type ExpressionReport } from "./expressions";
+import { analyzeInfluence, type InfluenceReport } from "./influence";
+import { tallyMedia, type MediaTally } from "./media";
+import { analyzeMoments, type MomentReport } from "./moments";
 import { analyzeNetwork, type NetworkReport } from "./network";
 import { analyzeReplies, collectReplies, type ReplyReport } from "./reply";
 import { findSessions, sessionRoles, type SessionRoles } from "./sessions";
-import { analyzeStyle, awardTitles, type AwardedTitle, type SpeakerTraits } from "./style";
+import { analyzeStyle, awardTitles, titleFloor, type AwardedTitle, type SpeakerTraits } from "./style";
 import { analyzeTime, type TimeReport } from "./time";
+import { indexedNouns, nounIndexOf, type NounIndex } from "./nouns";
+import { findRoomWords } from "./roomWords";
 import type { Tokenizer } from "./tokenize";
 import { analyzeWords, type WordReport } from "./words";
 import { buildRoster, buildView, fullRange, type Range, type Roster } from "./view";
-
-export interface MediaTally {
-  /** kind → count across the range */
-  total: Record<string, number>;
-  /** kind → per-speaker counts */
-  photo: Uint32Array;
-  video: Uint32Array;
-  emoticon: Uint32Array;
-  voice: Uint32Array;
-  file: Uint32Array;
-  link: Uint32Array;
-  deleted: Uint32Array;
-  system: number;
-}
 
 export interface Overview {
   messages: number;
@@ -40,7 +35,10 @@ export interface Overview {
  * Bumped whenever the shape or the meaning of anything in `Report` changes.
  * A cached report from an older build is discarded rather than rendered.
  */
-export const REPORT_SCHEMA = 2;
+export const REPORT_SCHEMA = 15;
+
+export const STAGE_BUZZ = "유행어 찾는 중";
+export const STAGE_WORDS = "단어 분석";
 
 export interface Report {
   schema: number;
@@ -62,9 +60,16 @@ export interface Report {
   replies: ReplyReport;
   network: NetworkReport;
   sessions: SessionRoles;
+  moments: MomentReport;
+  expressions: ExpressionReport;
   traits: SpeakerTraits[];
   titles: AwardedTitle[];
   words: WordReport | null;
+  buzz: BuzzReport | null;
+  chronicle: ChronicleEvent[];
+  /** words that turn up together */
+  clusters: WordCluster[];
+  influence: InfluenceReport | null;
   skippedLines: number;
 }
 
@@ -73,6 +78,24 @@ export interface BuildReportOptions {
   roster?: Roster;
   tokenizer?: Tokenizer | null;
   onProgress?: (stage: string, done: number, total: number) => void;
+}
+
+/**
+ * New words the analyser has to be told about, looked for over the room's whole
+ * history. Tying this to the visible range would teach it a different
+ * dictionary at every step of the range slider.
+ */
+function wordsOf(corpus: Corpus, tokenizer: Tokenizer, excluded: ReadonlySet<number>): string[] {
+  tokenizer.learn([]); // the previous room's words are not this one's
+  const view = buildView(corpus, fullRange(corpus), excluded);
+  const { current, past } = analyzeBuzz(view, tokenizer);
+  return [...corpus.speakers, ...[...current, ...past].map((w) => w.stem), ...findRoomWords(view, tokenizer)].filter((w) => !/[ㄱ-ㆎ]/.test(w));
+}
+
+/** What the analyser knows of this room, its own words looked for on first use. */
+export function roomNouns(corpus: Corpus, tokenizer: Tokenizer, excluded: ReadonlySet<number>): NounIndex {
+  const key = [...excluded].sort((a, b) => a - b).join();
+  return nounIndexOf(corpus, tokenizer.mode, () => wordsOf(corpus, tokenizer, excluded), key);
 }
 
 /**
@@ -106,32 +129,51 @@ export function buildReport(corpus: Corpus, opts: BuildReportOptions = {}): Repo
   const replies = analyzeReplies(view, events, S);
   const network = analyzeNetwork(events, S);
 
+  progress?.("기록 찾는 중", 0, 1);
+  const moments = analyzeMoments(view, sessions, S);
+  const expressions = analyzeExpressions(view, S);
+
   let words: WordReport | null = null;
+  let buzz: BuzzReport | null = null;
+  let clusters: WordCluster[] = [];
+  let influence: InfluenceReport | null = null;
+  let nouns: ReturnType<typeof indexedNouns> | null = null;
   if (opts.tokenizer != null) {
-    words = analyzeWords(view, opts.tokenizer, S, (done, total) =>
-      progress?.("단어 분석", done, total),
-    );
+    progress?.(STAGE_BUZZ, 0, 1);
+    const tokenizer = opts.tokenizer;
+    const index = roomNouns(corpus, tokenizer, roster.excluded);
+    tokenizer.learn(index.words);
+    buzz = analyzeBuzz(view, tokenizer);
+    nouns = indexedNouns(index, tokenizer);
+    words = analyzeWords(view, nouns, S, (done, total) => progress?.(STAGE_WORDS, done, total));
+    clusters = analyzeClusters(view, sessions, nouns);
+    influence = analyzeInfluence(view, S, tokenizer);
   }
 
+  const chronicle = analyzeChronicle(view, { time, buzz }, roster.excluded, nouns);
+
   const laughRate = words?.laughter.map((l) => l.rate) ?? new Array<number>(S).fill(0);
-  const vocabulary = {
-    distinct: words?.vocabulary ?? new Uint32Array(S),
-    tokens: words?.tokenTotals ?? new Uint32Array(S),
-  };
+  const vocabulary = words?.vocabulary ?? new Float64Array(S).fill(Number.NaN);
 
   const traits = analyzeStyle(view, S, roles, replies, laughRate, vocabulary);
-  const titles = awardTitles(traits, view.idx.length);
+  const titles = [
+    ...trendsetter(buzz),
+    ...awardTitles(traits, view.idx.length),
+    ...habitTitles(traits, time.activeDays, moments, expressions),
+  ];
 
   let characters = 0;
   for (let k = 0; k < view.idx.length; k++) {
     const i = view.idx[k];
+    // `사진` and `삭제된 메시지입니다.` were written by the app.
+    if (isMedia(corpus.kind[i])) continue;
     characters += corpus.textOff[i + 1] - corpus.textOff[i];
   }
 
   const overview: Overview = {
     messages: view.idx.length,
     characters,
-    speakers: roster.order.filter((s) => roster.total[s] > 0).length,
+    speakers: roster.order.filter((s) => traits[s].messages > 0).length,
     spanDays: time.spanDays,
     activeDays: time.activeDays,
     perActiveDay: time.activeDays === 0 ? 0 : view.idx.length / time.activeDays,
@@ -159,94 +201,83 @@ export function buildReport(corpus: Corpus, opts: BuildReportOptions = {}): Repo
     replies,
     network,
     sessions: roles,
+    moments,
+    expressions,
     traits,
     titles,
     words,
+    buzz,
+    chronicle,
+    clusters,
+    influence,
     skippedLines: corpus.skippedLines,
   };
 }
 
-function tallyMedia(
-  corpus: Corpus,
-  range: Range,
-  speakerCount: number,
-  excluded: ReadonlySet<number>,
-): MediaTally {
-  const photo = new Uint32Array(speakerCount);
-  const video = new Uint32Array(speakerCount);
-  const emoticon = new Uint32Array(speakerCount);
-  const voice = new Uint32Array(speakerCount);
-  const file = new Uint32Array(speakerCount);
-  const link = new Uint32Array(speakerCount);
-  const deleted = new Uint32Array(speakerCount);
-  const total: Record<string, number> = {
-    photo: 0,
-    video: 0,
-    emoticon: 0,
-    voice: 0,
-    file: 0,
-    link: 0,
-    deleted: 0,
-    map: 0,
-    gift: 0,
-  };
-  let system = 0;
-
-  for (let i = 0; i < corpus.n; i++) {
-    const ts = corpus.ts[i];
-    if (ts < range.from || ts > range.to) continue;
-    const kind = corpus.kind[i];
-    if (isSystem(kind)) {
-      system++;
-      continue;
-    }
-    // An English export strips the author from a deleted message entirely, so
-    // the per-speaker tallies have to tolerate the sentinel — writing at
-    // index 65535 of a typed array is a silent no-op, which would hide the bug.
-    const s = corpus.speaker[i] === NO_SPEAKER ? -1 : corpus.speaker[i];
-    if (s >= 0 && excluded.has(s)) continue;
-    const bump = (into: Uint32Array) => {
-      if (s >= 0) into[s]++;
-    };
-    switch (kind) {
-      case Kind.Photo:
-        bump(photo);
-        total.photo++;
-        break;
-      case Kind.Video:
-        bump(video);
-        total.video++;
-        break;
-      case Kind.Emoticon:
-        bump(emoticon);
-        total.emoticon++;
-        break;
-      case Kind.Voice:
-        bump(voice);
-        total.voice++;
-        break;
-      case Kind.File:
-        bump(file);
-        total.file++;
-        break;
-      case Kind.Link:
-        bump(link);
-        total.link++;
-        break;
-      case Kind.Deleted:
-        bump(deleted);
-        total.deleted++;
-        break;
-      case Kind.Map:
-        total.map++;
-        break;
-      case Kind.Gift:
-        total.gift++;
-        break;
-      default:
-        break;
-    }
+/** Whoever was first with the most of the room's new words, when that is one person. */
+function trendsetter(buzz: BuzzReport | null): AwardedTitle[] {
+  const firsts = new Map<number, number>();
+  for (const { people } of [...(buzz?.current ?? []), ...(buzz?.past ?? [])]) {
+    firsts.set(people[0].speaker, (firsts.get(people[0].speaker) ?? 0) + 1);
   }
+  const [best, next] = [...firsts].sort((a, b) => b[1] - a[1]);
+  if (best === undefined || best[1] < 2 || best[1] === next?.[1]) return [];
+  return [
+    {
+      id: "trendsetter",
+      label: "유행 선도자",
+      caption: "처음 쓴 유행어",
+      speaker: best[0],
+      value: `${best[1]}개`,
+    },
+  ];
+}
 
-  return { total, photo, video, emoticon, voice, file, link, deleted, system };
+/**
+ * Titles for what people did day by day. Each needs a clear winner: a shared
+ * first place, or a first place earned by doing something twice, is no title.
+ */
+function habitTitles(
+  traits: SpeakerTraits[],
+  activeDays: number,
+  moments: MomentReport,
+  expressions: ExpressionReport,
+): AwardedTitle[] {
+  const floor = titleFloor(traits.reduce((n, t) => n + t.messages, 0));
+  const pool = traits.filter((t) => t.messages >= floor).map((t) => t.speaker);
+  if (pool.length < 2) return [];
+
+  const out: AwardedTitle[] = [];
+  const award = (id: string, label: string, caption: string, score: (s: number) => number, format: (v: number) => string, least: number) => {
+    const [best, next] = [...pool].sort((a, b) => score(b) - score(a));
+    if (score(best) < least || score(best) === score(next)) return;
+    out.push({ id, label, caption, speaker: best, value: format(score(best)) });
+  };
+  const times = (v: number) => `${v.toLocaleString("ko-KR")}번`;
+  const days = (v: number) => `${v.toLocaleString("ko-KR")}일`;
+  const S = traits.length;
+  /** How often, not how many times, or the most talkative person takes them all. */
+  const express = (id: ExpressionId, label: string) => {
+    const e = EXPRESSIONS.findIndex((x) => x.id === id);
+    const uses = (s: number) => expressions.counts[e * S + s];
+    const rate = (s: number) => (uses(s) < 5 ? 0 : uses(s) / expressions.texts[s]);
+    award(id, label, `${EXPRESSIONS[e].label} 표현`, rate, (v) => `${(v * 100).toFixed(1)}%`, Number.EPSILON);
+  };
+
+  if (activeDays >= 7) {
+    award("regular", "개근상", "대화한 날", (s) => moments.attendance[s].days, days, 5);
+    award("headliner", "하루의 주인공", "가장 많이 말한 날", (s) => moments.dayTops[s], days, 3);
+    award("greeter", "아침 당번", "하루를 처음 연 날", (s) => moments.dayFirsts[s], days, 3);
+    award("nightwatch", "새벽지기", "2시 넘어서도 말한 날", (s) => moments.lateNights[s], days, 3);
+  }
+  award("icebreaker", "침묵 해결사", "하루 넘는 침묵을 깬 횟수", (s) => moments.icebreaks[s], times, 3);
+  award("echo", "따라쟁이", "앞사람 말을 따라 한 횟수", (s) => moments.echoes.joined[s], times, 3);
+  express("thanks", "감사왕");
+  express("sorry", "사과왕");
+  express("praise", "칭찬왕");
+  express("surprise", "리액션 부자");
+  express("tears", "눈물왕");
+  express("love", "애정 표현가");
+  award("caller", "전화왕", "먼저 건 통화", (s) => moments.calls.placed[s], times, 3);
+  return out;
 }

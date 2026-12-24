@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildCorpus, parseWithFormat } from "../src/parser";
 import { buildReport, createTokenizer } from "../src/analysis";
 
-const GOLDEN = `${process.env.HOME}/Documents/Code/kakaotalk-stats/public/testChat.txt`;
+const GOLDEN = new URL("../build/testChat.txt", import.meta.url);
 
 /**
  * The whole pipeline on the largest real input available, with a wall-clock
@@ -21,7 +21,7 @@ describe.skipIf(!existsSync(GOLDEN))("end-to-end on 310k messages", () => {
     });
     const t1 = performance.now();
 
-    const tokenizer = await createTokenizer({ properNouns: corpus.speakers });
+    const tokenizer = await createTokenizer();
     const t2 = performance.now();
 
     const report = buildReport(corpus, { tokenizer });

@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { Header } from "./components/Header";
 import { Upload } from "./screens/Upload";
 import { Speakers } from "./screens/Speakers";
 import { Report } from "./screens/Report";
@@ -11,34 +10,35 @@ import { useSession } from "./store/session";
 export default function App() {
   const screen = useSession((s) => s.screen);
   const init = useSession((s) => s.init);
+  const sync = useSession((s) => s.sync);
 
   useEffect(() => {
     void init();
   }, [init]);
 
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void sync();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [sync]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
+
   return (
-    <div className="grain min-h-dvh">
-      <Header />
-      <main>
+    <div className="flex min-h-dvh flex-col">
+      <main className="flex-1">
         {screen === "upload" && <Upload />}
         {screen === "speakers" && <Speakers />}
         {screen === "report" && <Report />}
         {screen === "compare" && <Compare />}
       </main>
-      <Footer />
+      <footer className="mx-auto w-full max-w-[80rem] px-4 py-8 text-sm text-ink-3 sm:px-8">© 2025-2026 이승준</footer>
       <Notice />
       <BusyOverlay />
     </div>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className="border-t border-rule">
-      <div className="mx-auto flex max-w-[78rem] flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-ink-3 sm:px-8">
-        <p>© 2026 이승준. All rights reserved.</p>
-        <p>파일은 브라우저 내부에만 저장되며 외부로 나가지 않습니다.</p>
-      </div>
-    </footer>
   );
 }

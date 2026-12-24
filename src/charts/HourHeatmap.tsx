@@ -20,7 +20,7 @@ export function HourHeatmap({ grid }: { grid: Uint32Array }) {
 
   const labelW = 22;
   const cell = Math.max(9, Math.floor((width - labelW - 2) / 24));
-  const headerH = 14;
+  const headerH = 18;
   const height = headerH + 7 * cell + 4;
 
   let max = 1;
@@ -40,7 +40,7 @@ export function HourHeatmap({ grid }: { grid: Uint32Array }) {
             key={hour}
             x={labelW + hour * cell + cell / 2}
             y={headerH - 5}
-            fontSize={8.5}
+            fontSize={12}
             fill="var(--c-ink-3)"
             textAnchor="middle"
             className="tnum"
@@ -54,7 +54,7 @@ export function HourHeatmap({ grid }: { grid: Uint32Array }) {
             key={label}
             x={0}
             y={headerH + wd * cell + cell / 2}
-            fontSize={9.5}
+            fontSize={12}
             fill="var(--c-ink-3)"
             dominantBaseline="middle"
           >
@@ -72,8 +72,8 @@ export function HourHeatmap({ grid }: { grid: Uint32Array }) {
                 y={headerH + wd * cell}
                 width={cell - 1}
                 height={cell - 1}
-                rx={1}
-                fill={value === 0 ? "var(--c-paper-deep)" : sequentialColor(value / max)}
+                rx={3}
+                fill={value === 0 ? "var(--c-seq-0)" : sequentialColor(value / max)}
                 onMouseEnter={(e) => {
                   const box = ref.current?.getBoundingClientRect();
                   if (box === undefined) return;
@@ -82,7 +82,7 @@ export function HourHeatmap({ grid }: { grid: Uint32Array }) {
                     e.clientY - box.top,
                     <TipRows
                       heading={`${label}요일 ${hour}시`}
-                      rows={[{ label: "대화", value: `${value.toLocaleString("ko-KR")}건` }]}
+                      rows={[{ label: "대화", value: `${value.toLocaleString("ko-KR")}개` }]}
                     />,
                   );
                 }}

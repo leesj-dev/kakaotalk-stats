@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Report } from "../analysis";
+import type { AwardedTitle, Report } from "../analysis";
 import { seriesColor } from "../charts/palette";
 
 export interface SpeakerView {
@@ -31,6 +31,34 @@ export function useSpeakers(report: Report, limit = 8): SpeakerView[] {
         })),
     [report, limit],
   );
+}
+
+/** Everyone past the last colour, as one entry; null when nobody is left over. */
+export function othersOf(report: Report, shown: SpeakerView[]): { label: string; color: string; members: number[] } | null {
+  const members = report.order.filter((s) => report.traits[s].messages > 0 && !shown.some((v) => v.index === s));
+  return members.length === 0 ? null : { label: `그 외 ${members.length}명`, color: "var(--c-s-other)", members };
+}
+
+/** Fewer replies than this say little about how fast somebody is. */
+export const REPLIES_ENOUGH = 20;
+
+/** Among everybody, not only the ones with a colour of their own. */
+export function fastestReplier(report: Report): number | null {
+  const share = (s: number) => report.replies.perSpeaker[s].within1min;
+  const able = report.order.filter((s) => report.traits[s]?.messages > 0 && report.replies.perSpeaker[s]?.count >= REPLIES_ENOUGH);
+  return able.length === 0 ? null : able.reduce((a, b) => (share(b) > share(a) ? b : a));
+}
+
+/** One title per person, so a short list still names everybody it can. */
+export function titleEach(report: Report, limit: number): AwardedTitle[] {
+  const seen = new Set<number>();
+  const out: AwardedTitle[] = [];
+  for (const t of report.titles) {
+    if (seen.has(t.speaker) || out.length === limit) continue;
+    seen.add(t.speaker);
+    out.push(t);
+  }
+  return out;
 }
 
 export function legendOf(speakers: SpeakerView[]) {

@@ -5,6 +5,7 @@ import { DataRow, DataTable, Figure } from "../charts/Figure";
 import { Radar, type RadarAxis, type RadarSeries } from "../charts/Radar";
 import { RankedBars } from "../charts/RankedBars";
 import { seriesColor } from "../charts/palette";
+import { Brand } from "../components/Brand";
 import { useSession } from "../store/session";
 
 interface Measure {
@@ -26,19 +27,16 @@ interface Measure {
 const MEASURES: Measure[] = [
   {
     key: "volume",
-    label: "카톡 양",
+    label: "메시지",
     value: (r) => r.overview.messages,
-    format: (r) => `${r.overview.messages.toLocaleString("ko-KR")}건`,
+    format: (r) => `${r.overview.messages.toLocaleString("ko-KR")}개`,
   },
   {
     key: "speed",
     label: "답장 속도",
-    // v1 ranked this on raw minutes descending, so the slowest room scored
-    // highest on an axis labelled "속도". Inverted here so faster really is more.
-    value: (r) =>
-      Number.isFinite(r.replies.overallMedian) && r.replies.overallMedian > 0
-        ? 1 / r.replies.overallMedian
-        : 0,
+    // Not the median, which a txt export rounds to zero in exactly the fastest
+    // rooms. The share answered within a minute means the same in every format.
+    value: (r) => (Number.isFinite(r.replies.overallWithin1min) ? r.replies.overallWithin1min : 0),
     format: (r) => formatReplyTime(r.replies.overallMedian, r.replies.resolutionMs),
     barLabel: "답장 중앙값 (짧을수록 빠름)",
     barValue: (r) => (Number.isFinite(r.replies.overallMedian) ? r.replies.overallMedian : 0),
@@ -57,13 +55,13 @@ const MEASURES: Measure[] = [
   },
   {
     key: "intensity",
-    label: "하루 밀도",
+    label: "대화한 날 평균",
     value: (r) => r.overview.perActiveDay,
-    format: (r) => `${Math.round(r.overview.perActiveDay).toLocaleString("ko-KR")}건`,
+    format: (r) => `${Math.round(r.overview.perActiveDay).toLocaleString("ko-KR")}개`,
   },
   {
     key: "media",
-    label: "사진·이모티콘",
+    label: "사진, 이모티콘",
     // v1's equivalent axis was permanently NaN: the slice feeding it was only
     // ever written by a component that was never mounted.
     value: (r) =>
@@ -88,7 +86,7 @@ export function Compare() {
 
   useEffect(() => {
     void loadAllReports();
-  }, [loadAllReports, rooms.length]);
+  }, [loadAllReports, rooms]);
 
   const loaded = useMemo(
     () => rooms.map((r) => reports[r.roomId]).filter((r): r is Report => r !== undefined),
@@ -117,32 +115,17 @@ export function Compare() {
     }));
   }, [loaded]);
 
-  if (rooms.length < 2) {
-    return (
-      <div className="mx-auto max-w-[78rem] px-5 py-24 sm:px-8">
-        <p className="kicker">채팅방 비교</p>
-        <h1 className="display mt-5 text-[clamp(2rem,6vw,3.2rem)]">비교할 방이 하나뿐입니다</h1>
-        <p className="mt-5 max-w-[46ch] text-[0.95rem] leading-[1.85] text-ink-2">
-          대화 파일을 하나 더 올리면 두 방을 나란히 놓고 볼 수 있습니다.
-        </p>
-      </div>
-    );
-  }
+  if (rooms.length < 2) return null;
 
   return (
-    <div className="mx-auto max-w-[78rem] px-5 pb-24 sm:px-8">
-      <header className="py-12 sm:py-16">
-        <p className="kicker">채팅방 {loaded.length}곳</p>
-        <h1 className="display mt-5 text-[clamp(2.4rem,7vw,4rem)]">나란히 놓고 보면</h1>
-        <p className="mt-5 max-w-[52ch] text-[0.92rem] leading-[1.85] text-ink-2">
-          각 축은 가장 높은 방을 1로 두고 나머지를 그에 견준 값입니다. 순위가 아니라 실제 크기
-          차이가 그대로 보입니다.
-        </p>
-      </header>
+    <div className="mx-auto max-w-[80rem] px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
+      <Brand />
+      <h1 className="display mb-10 mt-8 text-[clamp(1.625rem,5vw,2.125rem)]">대화방 비교</h1>
 
       <div className="space-y-16">
         <Figure
-          title="여섯 갈래로 본 차이"
+          title="항목별 비교"
+          note="항목마다 가장 큰 대화방을 1로 둔 값입니다. 답장 속도는 1분 안에 답한 비율로 견줍니다."
           legend={series.map((s) => ({ label: s.label, color: s.color }))}
           views={[
             { id: "chart", label: "그래프", render: () => <Radar axes={axes} series={series} /> },
@@ -150,7 +133,7 @@ export function Compare() {
               id: "table",
               label: "표",
               render: () => (
-                <DataTable head={["채팅방", ...MEASURES.map((m) => m.label)]}>
+                <DataTable head={["대화방", ...MEASURES.map((m) => m.label)]}>
                   {loaded.map((report) => (
                     <DataRow
                       key={report.roomId}
@@ -175,16 +158,14 @@ export function Compare() {
                   sub: measure.format(report),
                 }))}
                 format={() => ""}
-                labelWidth="minmax(4rem, 7rem)"
               />
             </Figure>
           ))}
         </div>
 
-        <Figure title="방마다의 숫자">
-          <div className="overflow-x-auto">
+        <Figure title="대화방별 수치">
             <DataTable
-              head={["채팅방", "메시지", "인원", "기간", "대화 묶음", "답장 중앙값", "대화 묶음 길이"]}
+              head={["대화방", "메시지", "인원", "기간", "대화 횟수", "답장 중앙값", "대화 한 번의 길이"]}
             >
               {loaded.map((report) => (
                 <DataRow
@@ -194,7 +175,7 @@ export function Compare() {
                       key="name"
                       type="button"
                       onClick={() => void openRoom(report.roomId)}
-                      className="underline decoration-rule-strong underline-offset-4 hover:text-accent"
+                      className="min-h-11 underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
                     >
                       {report.roomName}
                     </button>,
@@ -208,7 +189,6 @@ export function Compare() {
                 />
               ))}
             </DataTable>
-          </div>
         </Figure>
       </div>
     </div>

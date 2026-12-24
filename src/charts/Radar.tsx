@@ -106,7 +106,7 @@ export function Radar({ axes, series }: { axes: RadarAxis[]; series: RadarSeries
               key={axis.key}
               x={x}
               y={y}
-              fontSize={11}
+              fontSize={12}
               fill="var(--c-ink-2)"
               textAnchor={anchor}
               dominantBaseline="middle"

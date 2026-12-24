@@ -11,23 +11,16 @@ export function BusyOverlay() {
   const pct = busy.total > 1 ? Math.round((busy.done / busy.total) * 100) : null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-paper/88 backdrop-blur-sm"
-      role="status"
-      aria-live="polite"
-    >
+    <div className="fixed inset-0 z-50 grid place-items-center bg-paper/90" role="status" aria-live="polite">
       <div className="w-full max-w-xs px-8 text-center">
-        <p className="kicker">분석 중</p>
-        <p className="display mt-4 text-[1.6rem]">{busy.stage}</p>
-        <div className="mt-6 h-px w-full overflow-hidden bg-rule">
+        <p className="display text-2xl">{busy.stage}</p>
+        <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-paper-deep">
           <div
-            className="h-full bg-accent transition-[width] duration-300"
+            className="h-full rounded-full bg-now transition-[width] duration-300"
             style={{ width: pct === null ? "35%" : `${pct}%` }}
           />
         </div>
-        <p className="mt-3 text-[0.72rem] tabular-nums text-ink-3">
-          {pct === null ? "잠시만요" : `${pct}%`}
-        </p>
+        <p className="tnum mt-3 h-5 text-sm text-ink-3">{pct !== null && `${pct}%`}</p>
       </div>
     </div>
   );

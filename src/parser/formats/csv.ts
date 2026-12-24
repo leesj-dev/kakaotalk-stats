@@ -1,8 +1,16 @@
 import type { ParseResult, RawMessage } from "../types";
-import { localTs, splitLines } from "./common";
+import { BARE_SYSTEM_LINE, dateLeading, localTs, splitLines } from "./common";
 
 /** `2023-05-29 22:35:19,"홍길동","안녕` */
 export const CSV_ANCHOR = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}),(.*)$/;
+
+/**
+ * What follows the time in a real record: a name, then a comma. KakaoTalk quotes
+ * every name, so in a file that does, `2024-01-02 12:00:00,회의,3층` is the
+ * second line of somebody's message. A file saved again elsewhere may not.
+ */
+const QUOTED_USER = /^(?:".*?")?,/;
+const ANY_USER = /^[^,]*,/;
 
 export const CSV_HEADER = /^Date,\s*User,\s*Message\s*$/i;
 
@@ -20,6 +28,9 @@ export function parseCsv(text: string): ParseResult {
   const lines = splitLines(text);
   const messages: RawMessage[] = [];
   let skippedLines = 0;
+
+  // Set by the first record.
+  let quoted: boolean | null = null;
 
   let openTs = 0;
   let openSpeaker: string | null = null;
@@ -41,11 +52,13 @@ export function parseCsv(text: string): ParseResult {
     const line = lines[i];
 
     const m = CSV_ANCHOR.exec(line);
-    if (m !== null) {
+    if (m !== null && (quoted === true ? QUOTED_USER : ANY_USER).test(m[7])) {
+      if (!m[7].startsWith(",")) quoted ??= m[7].startsWith('"');
       flush();
       openTs = localTs(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6]);
       const { field, rest } = readField(m[7]);
-      openSpeaker = field;
+      // An event with nobody to file it under leaves the field empty.
+      openSpeaker = field.trim() === "" ? null : field;
       openParts = [rest];
       continue;
     }
@@ -58,6 +71,19 @@ export function parseCsv(text: string): ParseResult {
       continue;
     }
 
+    // A deleted message loses its time, and usually its author, but keeps its
+    // columns: `,"","The message has been deleted."`. It happened after the
+    // record above it, whose text it would otherwise be welded onto.
+    if (line.startsWith(",")) {
+      const { rest } = readField(line.slice(1));
+      const text = cleanMessageField(rest);
+      if (BARE_SYSTEM_LINE.test(text)) {
+        flush();
+        messages.push({ ts: openTs, speaker: null, text: text.trim() });
+        continue;
+      }
+    }
+
     if (openParts !== null) {
       openParts.push(line);
       continue;
@@ -67,6 +93,7 @@ export function parseCsv(text: string): ParseResult {
     skippedLines++;
   }
   flush();
+  dateLeading(messages);
 
   return {
     format: "csv",

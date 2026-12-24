@@ -77,9 +77,18 @@ export function replyAxis(resolutionMs: number, capMs: number = REPLY_CAP_MS) {
 /** Bins for the distribution ridge, on the same resolution-aware axis. */
 export const DIST_BINS = 40;
 
-export function binOfGap(gapMs: number, resolutionMs: number): number {
-  const t = replyAxis(resolutionMs).to(gapMs);
-  return Math.min(DIST_BINS - 1, Math.max(0, Math.floor(t * DIST_BINS)));
+/**
+ * A recorded gap of two seconds was anything from two up to three. Counted at
+ * exactly two, the bins between whole seconds would stay empty and the curve
+ * would drop to nothing there, so it is shared over all the bins it may be in.
+ */
+export function spread(density: Float64Array, gapMs: number, resolutionMs: number, weight: number): void {
+  const { to } = replyAxis(resolutionMs, REPLY_CAP_MS);
+  const from = Math.min(DIST_BINS - 1, to(gapMs) * DIST_BINS);
+  const until = Math.max(from + 1e-9, Math.min(DIST_BINS, to(gapMs + resolutionMs) * DIST_BINS));
+  for (let b = Math.floor(from); b < until; b++) {
+    density[b] += (weight * (Math.min(until, b + 1) - Math.max(from, b))) / (until - from);
+  }
 }
 
 /**
@@ -103,7 +112,7 @@ export interface SpeakerReplyStats {
   p25: number;
   p75: number;
   p90: number;
-  /** share of replies inside one minute */
+  /** share of replies inside one minute; NaN below `MIN_EVENTS`, like the median */
   within1min: number;
   /** normalised density over DIST_BINS */
   density: Float64Array;
@@ -191,8 +200,7 @@ export function analyzeReplies(
     gaps.sort((a, b) => a - b);
 
     const density = new Float64Array(DIST_BINS);
-    for (const g of gaps) density[binOfGap(g, resolutionMs)]++;
-    if (gaps.length > 0) for (let b = 0; b < DIST_BINS; b++) density[b] /= gaps.length;
+    for (const g of gaps) spread(density, g, resolutionMs, 1 / gaps.length);
 
     const share = new Float64Array(BUCKET_LABELS.length);
     for (const g of gaps) share[bucketOf(g)]++;
@@ -216,7 +224,7 @@ export function analyzeReplies(
       p25: enough ? quantileSorted(gaps, 0.25) : Number.NaN,
       p75: enough ? quantileSorted(gaps, 0.75) : Number.NaN,
       p90: enough ? quantileSorted(gaps, 0.9) : Number.NaN,
-      within1min: fastShare(gaps),
+      within1min: enough ? fastShare(gaps) : Number.NaN,
       density,
       buckets: share,
       byHour,

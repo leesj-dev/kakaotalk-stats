@@ -19,40 +19,26 @@
   --color-paper: var(--c-paper);
   --color-paper-deep: var(--c-paper-deep);
   --color-paper-inset: var(--c-paper-inset);
+  --color-raised: var(--c-raised);
   --color-ink: var(--c-ink);
   --color-ink-2: var(--c-ink-2);
   --color-ink-3: var(--c-ink-3);
   --color-rule: var(--c-rule);
   --color-rule-strong: var(--c-rule-strong);
-  --color-accent: var(--c-accent);
-  --color-accent-soft: var(--c-accent-soft);
+  --color-danger: var(--c-danger);
 
-  --color-s1: var(--c-s1);
-  --color-s2: var(--c-s2);
-  --color-s3: var(--c-s3);
-  --color-s4: var(--c-s4);
-  --color-s5: var(--c-s5);
-  --color-s6: var(--c-s6);
-  --color-s7: var(--c-s7);
-  --color-s8: var(--c-s8);
-  --color-s-other: var(--c-s-other);
-
-  --color-grid: var(--c-grid);
-  --color-axis: var(--c-axis);
+  --color-now: var(--c-now);
+  --color-now-ink: var(--c-now-ink);
+  --color-now-ink-2: var(--c-now-ink-2);
+  --color-now-mark: var(--c-now-mark);
+  --color-mark: var(--c-mark);
+  --color-mark-strong: var(--c-mark-strong);
 }
-
-@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
+    scrollbar-color: var(--c-mark) transparent;
   }
 
   body {
@@ -63,18 +49,23 @@
     font-feature-settings: "ss01", "case";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    overflow-x: hidden;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
   }
 
   ::selection {
-    background-color: var(--c-accent);
-    color: var(--c-paper);
+    background-color: var(--c-now);
+    color: var(--c-now-ink);
   }
 
   :focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: 3px;
-    border-radius: 2px;
+    outline: 2px solid var(--c-ink);
+    outline-offset: 2px;
   }
 
   /* Axis ticks and table figures line up; headline numbers do not want to. */
@@ -86,72 +77,57 @@
 }
 
 @layer components {
-  /*
-   * The paper grain. One repeating turbulence tile at very low alpha — it
-   * reads as texture at arm's length and vanishes up close, which is the point.
-   */
-  .grain::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    pointer-events: none;
-    opacity: 0.035;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  :root.dark .grain::before {
-    opacity: 0.05;
-    mix-blend-mode: screen;
-  }
-
-  /* Editorial kicker: the small tracked label above a headline. */
-  .kicker {
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    color: var(--c-ink-3);
-    text-transform: uppercase;
-  }
-
-  /* Display headline: heavy, tight, optically corrected. */
   .display {
-    font-weight: 900;
-    letter-spacing: -0.035em;
-    line-height: 0.95;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
   }
 
-  .rule {
-    border: 0;
-    border-top: 1px solid var(--c-rule);
+  /* Someone else's bubble has its tail at the top left, your own at the bottom right. */
+  .bubble {
+    border-radius: 4px 1.15rem 1.15rem 1.15rem;
   }
 
-  .rule-strong {
-    border: 0;
-    border-top: 1.5px solid var(--c-ink);
-  }
-}
-
-@layer utilities {
-  /* Staggered section reveal. Opt-out is honoured by the media query below. */
-  .reveal {
-    opacity: 0;
-    transform: translateY(14px);
-    animation: reveal 0.7s var(--ease-out) forwards;
+  .bubble-now {
+    border-radius: 1.15rem 1.15rem 4px 1.15rem;
   }
 
-  @keyframes reveal {
-    to {
-      opacity: 1;
-      transform: none;
-    }
+  .btn {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 1.15rem;
+    background: var(--c-paper-deep);
+    padding: 0 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .reveal {
-      animation: none;
-      opacity: 1;
-      transform: none;
-    }
+  .btn:hover:not(:disabled) {
+    background: var(--c-paper-inset);
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .btn-now {
+    border-radius: 1.15rem 1.15rem 4px 1.15rem;
+    background: var(--c-now);
+    color: var(--c-now-ink);
+  }
+
+  .btn-now:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--c-now) 88%, black);
+  }
+
+  .scroll-x {
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }

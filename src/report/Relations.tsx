@@ -1,17 +1,17 @@
 import { useMemo } from "react";
 import type { Report } from "../analysis";
-import { formatReplyTime } from "../analysis";
+import { answersOf, formatReplyTime, pairFloor, ratioOf } from "../analysis";
 import { Chord } from "../charts/Chord";
 import { DataRow, DataTable, Figure } from "../charts/Figure";
 import { MatrixHeatmap } from "../charts/MatrixHeatmap";
 import { RankedBars } from "../charts/RankedBars";
-import { Section } from "./Section";
-import { count, pct, useSpeakers } from "./useSpeakers";
+import { Empty, Pair, Section } from "./Section";
+import { Influence } from "./Influence";
+import { count, othersOf, pct, useSpeakers } from "./useSpeakers";
 
 export function Relations({ report }: { report: Report }) {
   const speakers = useSpeakers(report);
   const { network, sessions } = report;
-  const S = report.speakers.length;
 
   // Compact the matrices down to the people actually on screen.
   const { counts, oe, names, colors } = useMemo(() => {
@@ -20,8 +20,8 @@ export function Relations({ report }: { report: Report }) {
     const oe = new Float64Array(n * n);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        counts[i * n + j] = network.matrix[speakers[i].index * S + speakers[j].index];
-        oe[i * n + j] = network.oe[speakers[i].index * S + speakers[j].index];
+        counts[i * n + j] = answersOf(network, speakers[i].index, speakers[j].index);
+        oe[i * n + j] = ratioOf(network, speakers[i].index, speakers[j].index);
       }
     }
     return {
@@ -30,25 +30,42 @@ export function Relations({ report }: { report: Report }) {
       names: speakers.map((s) => s.name),
       colors: speakers.map((s) => s.color),
     };
-  }, [speakers, network, S]);
+  }, [speakers, network]);
 
-  const pairs = network.pairs.filter((p) => speakers.some((s) => s.index === p.a) && speakers.some((s) => s.index === p.b)).slice(0, 8);
+  const pairs = network.pairs.filter((p) => p.mutual >= pairFloor(network) && speakers.some((s) => s.index === p.a) && speakers.some((s) => s.index === p.b)).slice(0, 8);
 
-  if (speakers.length < 2 || network.total === 0) return null;
+  if (speakers.length < 2 || network.total === 0) return <Empty>주고받은 답장이 없습니다.</Empty>;
+
+  const { moments: m } = report;
+  const others = othersOf(report, speakers);
+  const bars = (values: ArrayLike<number>, share = false) => {
+    const total = Array.from(values).reduce((a, b) => a + b, 0);
+    const sub = (v: number) => (share && total > 0 ? pct(v / total) : undefined);
+    const rest = others?.members.reduce((n, s) => n + values[s], 0) ?? 0;
+    return (
+      <RankedBars
+        data={[
+          ...speakers.map((s) => ({ key: String(s.index), label: s.name, value: values[s.index], color: s.color, sub: sub(values[s.index]) })),
+          ...(others === null ? [] : [{ key: "others", label: others.label, value: rest, color: others.color, sub: sub(rest) }]),
+        ]}
+        format={(v) => `${count(v)}번`}
+      />
+    );
+  };
+  const lulls = [
+    { title: "침묵을 깬 사람", note: "하루 넘게 조용하던 방에서 먼저 말한 횟수입니다.", values: m.icebreaks },
+    { title: "답이 없어 한 번 더", note: "아무도 답하지 않아 10분 넘게 지난 뒤 다시 보낸 횟수입니다.", values: m.nudges },
+    { title: "답을 못 받은 질문", note: "물음표로 끝난 뒤 세 시간 안에 아무도 답하지 않은 횟수입니다.", values: m.unanswered },
+  ].filter((l) => l.values.some((v) => v > 0));
 
   const nameOf = (i: number) => report.speakers[i];
 
   return (
-    <Section
-      id="relations"
-      numeral="04"
-      title="관계"
-      lede="누가 누구 말에 답하는지. 횟수를 그대로 세면 말 많은 사람이 모든 칸에서 1등이 되므로, 각자의 발화량으로 예상되는 횟수와 견줘서 봅니다."
-    >
-      <div className="grid gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
+    <Section>
+      <Pair>
         <Figure
-          title="누가 누구에게 답하나"
-          note="1.0은 ‘두 사람의 말수만 놓고 보면 딱 이만큼 답할 법한’ 수준입니다. 1보다 크면 그 이상으로 서로를 향해 말하고 있다는 뜻입니다."
+          title="답장 상대"
+          note={`1.0은 각자의 답장 수로 예상되는 횟수입니다.${others === null ? "" : ` 메시지가 많은 ${speakers.length}명만 표시합니다.`}`}
         >
           <MatrixHeatmap
             names={names}
@@ -58,8 +75,8 @@ export function Relations({ report }: { report: Report }) {
         </Figure>
 
         <Figure
-          title="오간 답장의 양"
-          note="띠의 굵기가 두 사람이 주고받은 답장의 수입니다. 이쪽은 보정하지 않은 실제 분량이라, 옆의 격자와 짝을 이뤄 읽습니다."
+          title="주고받은 답장"
+          note={others === null ? undefined : `메시지가 많은 ${speakers.length}명만 표시합니다.`}
         >
           <Chord
             names={names}
@@ -67,33 +84,33 @@ export function Relations({ report }: { report: Report }) {
             counts={counts}
           />
         </Figure>
-      </div>
+      </Pair>
 
       <Figure
         title="케미"
-        note="양방향을 합친 값입니다. 상호성은 두 방향이 얼마나 고르게 오갔는지를 뜻하고, 1에 가까울수록 한쪽만 말을 거는 관계가 아닙니다."
+        note="배수는 예상 대비 답장 횟수입니다. 균형은 1에 가까울수록 서로 비슷하게 답한 사이입니다."
         views={[
           {
             id: "chart",
             label: "카드",
-            render: () => (
-              <ul className="grid gap-px overflow-hidden rounded-sm bg-rule sm:grid-cols-2">
+            render: () => pairs.length === 0 ? <Empty>아직 비교할 만큼 답장을 주고받은 사이가 없습니다.</Empty> : (
+              <ul className="grid gap-3 sm:grid-cols-2">
                 {pairs.map((p) => (
                   <li
                     key={`${p.a}-${p.b}`}
-                    className="bg-paper p-5"
+                    className="min-w-0 rounded-2xl bg-paper-deep px-5 py-4"
                   >
                     <div className="flex items-baseline justify-between gap-4">
-                      <p className="min-w-0 truncate text-[0.95rem] font-bold">
-                        {nameOf(p.a)} <span className="text-ink-3">↔</span> {nameOf(p.b)}
+                      <p className="min-w-0 truncate font-bold">
+                        {nameOf(p.a)}, {nameOf(p.b)}
                       </p>
-                      <p className="shrink-0 text-[1.05rem] font-bold tabular-nums">
+                      <p className="shrink-0 text-lg font-extrabold tabular-nums">
                         {p.oe.toFixed(2)}
-                        <span className="ml-0.5 text-[0.6em] font-semibold text-ink-3">배</span>
+                        배
                       </p>
                     </div>
-                    <p className="mt-2 text-[0.74rem] text-ink-3">
-                      답장 {count(p.mutual)}회 · 상호성 {p.reciprocity.toFixed(2)} · 중앙값 {formatReplyTime(p.medianMs, report.replies.resolutionMs)}
+                    <p className="mt-1.5 text-sm text-ink-3">
+                      답장 {count(p.mutual)}번, 균형 {p.reciprocity.toFixed(2)}, 중앙값 {formatReplyTime(p.medianMs, report.replies.resolutionMs)}
                     </p>
                   </li>
                 ))}
@@ -104,12 +121,12 @@ export function Relations({ report }: { report: Report }) {
             id: "table",
             label: "표",
             render: () => (
-              <DataTable head={["두 사람", "주고받은 답장", "우연 대비", "상호성", "응답 중앙값"]}>
+              <DataTable head={["두 사람", "주고받은 답장", "예상 대비", "균형", "답장 중앙값"]}>
                 {pairs.map((p) => (
                   <DataRow
                     key={`${p.a}-${p.b}`}
                     cells={[
-                      `${nameOf(p.a)} ↔ ${nameOf(p.b)}`,
+                      `${nameOf(p.a)}, ${nameOf(p.b)}`,
                       count(p.mutual),
                       `${p.oe.toFixed(2)}배`,
                       p.reciprocity.toFixed(2),
@@ -123,36 +140,35 @@ export function Relations({ report }: { report: Report }) {
         ]}
       />
 
-      <div className="grid gap-12 lg:grid-cols-2 lg:gap-14">
+      <Influence report={report} />
+
+      <Pair>
         <Figure
-          title="대화를 먼저 여는 사람"
-          note={`30분 넘게 조용하다가 다시 말이 시작된 지점을 대화 한 묶음의 시작으로 봅니다. 전체 ${count(sessions.sessions)}묶음.`}
+          title="먼저 시작한 대화"
+          note={`30분 넘게 쉬었다가 시작된 대화 ${count(sessions.sessions)}번 기준`}
         >
-          <RankedBars
-            data={speakers.map((s) => ({
-              key: String(s.index),
-              label: s.name,
-              value: sessions.opener[s.index],
-              color: s.color,
-              sub: pct(report.traits[s.index].openerRate),
-            }))}
-            format={(v) => `${count(v)}번`}
-          />
+          {bars(sessions.opener, true)}
         </Figure>
 
-        <Figure title="마지막 말을 하는 사람">
-          <RankedBars
-            data={speakers.map((s) => ({
-              key: String(s.index),
-              label: s.name,
-              value: sessions.closer[s.index],
-              color: s.color,
-              sub: pct(report.traits[s.index].closerRate),
-            }))}
-            format={(v) => `${count(v)}번`}
-          />
+        <Figure title="마지막으로 말한 대화">
+          {bars(sessions.closer, true)}
         </Figure>
-      </div>
+      </Pair>
+
+      {(lulls.length > 0 || m.mentionTotal > 0) && (
+        <div className="grid gap-13 lg:grid-cols-2 lg:gap-14 [&>*]:min-w-0">
+          {lulls.map((l) => (
+            <Figure key={l.title} title={l.title} note={l.note}>
+              {bars(l.values)}
+            </Figure>
+          ))}
+          {m.mentionTotal > 0 && (
+            <Figure title="많이 불린 사람" note="다른 사람이 @로 부른 횟수입니다.">
+              {bars(m.mentioned)}
+            </Figure>
+          )}
+        </div>
+      )}
     </Section>
   );
 }

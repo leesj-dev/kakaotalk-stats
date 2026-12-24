@@ -1,18 +1,29 @@
 import type { ParseResult, RawMessage } from "../types";
 import {
+  BARE_SYSTEM_LINE,
+  CHATROOM_EVENT_EN,
+  DASHED_DAY_EN,
   DAY_SEPARATOR,
   MEMBER_EVENT,
   ROOM_TITLE,
   SAVED_AT,
+  SAVED_AT_EN,
+  SP,
   hour24,
+  isOwnMemberEvent,
   localTs,
+  monthFromEnglish,
   parseSavedAt,
   roomNameFrom,
   splitLines,
 } from "./common";
 
-/** `[홍길동] [오후 10:35] 안녕` */
-export const PC_ANCHOR = /^\[(.+?)\] \[(오전|오후) (\d{1,2}):(\d{2})\] (.*)$/;
+/** `[홍길동] [오후 10:35] 안녕`, `[홍길동] [22:35] 안녕`, `[Mina] [10:35 PM] Hi` */
+export const PC_ANCHOR = new RegExp(
+  `^\\[(.+?)\\] \\[(?:(오전|오후)${SP})?(\\d{1,2}):(\\d{2})(?:${SP}(AM|PM))?\\] (.*)$`,
+);
+
+const HIDDEN_NOTICE = /^채팅방 관리자가 메시지를 가렸습니다\.$/;
 
 /**
  * The desktop export carries the date only on separator lines, so the scanner
@@ -22,6 +33,19 @@ export const PC_ANCHOR = /^\[(.+?)\] \[(오전|오후) (\d{1,2}):(\d{2})\] (.*)$
  */
 export function parsePcTxt(text: string): ParseResult {
   const lines = splitLines(text);
+  // `Ben left.` is an event only where Ben is someone in the room.
+  const names = new Set<string>();
+  for (const line of lines) {
+    const m = PC_ANCHOR.exec(line);
+    if (m !== null) names.add(m[1]);
+  }
+  const isEvent = (line: string) => {
+    if (MEMBER_EVENT.test(line) || CHATROOM_EVENT_EN.test(line)) return true;
+    if (!/ (?:invited|joined|left|entered|removed)\b/.test(line)) return false;
+    for (const name of names) if (isOwnMemberEvent(line, name)) return true;
+    return false;
+  };
+
   const messages: RawMessage[] = [];
   let skippedLines = 0;
   let savedAt: number | null = null;
@@ -46,11 +70,13 @@ export function parsePcTxt(text: string): ParseResult {
     const line = lines[i];
 
     const sep = DAY_SEPARATOR.exec(line);
-    if (sep !== null) {
+    const sepEn = sep === null ? DASHED_DAY_EN.exec(line) : null;
+    if (sep !== null || sepEn !== null) {
       flush();
-      year = +sep[1];
-      month = +sep[2];
-      day = +sep[3];
+      if (sep !== null) [year, month, day] = [+sep[1], +sep[2], +sep[3]];
+      else if (sepEn !== null) {
+        [year, month, day] = [+sepEn[3], monthFromEnglish(sepEn[1]), +sepEn[2]];
+      }
       lastTs = localTs(year, month, day, 0, 0);
       continue;
     }
@@ -58,23 +84,23 @@ export function parsePcTxt(text: string): ParseResult {
     const m = PC_ANCHOR.exec(line);
     if (m !== null && year !== 0) {
       flush();
-      openTs = localTs(year, month, day, hour24(m[2], +m[3]), +m[4]);
+      openTs = localTs(year, month, day, hour24(m[2] ?? m[5], +m[3]), +m[4]);
       lastTs = openTs;
       openSpeaker = m[1];
-      openParts = [m[5]];
+      openParts = [m[6]];
       continue;
     }
 
     // A bare line here is ambiguous: it is either the second line of a
     // multi-line message or a system notice, since neither is bracketed. Only
     // the unmistakable member-event shape is pulled out as a system line.
-    if (year !== 0 && MEMBER_EVENT.test(line)) {
+    if (year !== 0 && (isEvent(line) || HIDDEN_NOTICE.test(line) || BARE_SYSTEM_LINE.test(line))) {
       flush();
       messages.push({ ts: lastTs, speaker: null, text: line });
       continue;
     }
 
-    const saved = SAVED_AT.exec(line);
+    const saved = SAVED_AT.exec(line) ?? SAVED_AT_EN.exec(line);
     if (saved !== null) {
       // Hand-concatenated part-files: close the open message and take the
       // room-title line back off it.

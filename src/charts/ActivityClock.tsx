@@ -70,7 +70,7 @@ export function ActivityClock({
           <path
             key={hour}
             d={wedge(hour, value)}
-            fill="var(--c-s1)"
+            fill="var(--c-ink)"
             fillOpacity={0.25 + 0.75 * (value / max)}
             onMouseEnter={(e) => {
               const box = ref.current?.getBoundingClientRect();
@@ -80,7 +80,7 @@ export function ActivityClock({
                   ? speakerNames
                       .map((name, s) => ({
                         label: name,
-                        value: `${bySpeaker[hour * speakerNames.length + s].toLocaleString("ko-KR")}건`,
+                        value: `${bySpeaker[hour * speakerNames.length + s].toLocaleString("ko-KR")}개`,
                         color: speakerColors?.[s],
                         raw: bySpeaker[hour * speakerNames.length + s],
                       }))
@@ -95,7 +95,7 @@ export function ActivityClock({
                   rows={[
                     {
                       label: "합계",
-                      value: `${value.toLocaleString("ko-KR")}건 (${((value / total) * 100).toFixed(1)}%)`,
+                      value: `${value.toLocaleString("ko-KR")}개 (${((value / total) * 100).toFixed(1)}%)`,
                     },
                     ...rows,
                   ]}
@@ -114,7 +114,7 @@ export function ActivityClock({
               key={hour}
               x={cx + Math.cos(angle) * r}
               y={cy + Math.sin(angle) * r}
-              fontSize={10}
+              fontSize={12}
               fill="var(--c-ink-3)"
               textAnchor="middle"
               dominantBaseline="middle"
@@ -129,7 +129,7 @@ export function ActivityClock({
           x={cx}
           y={cy - 4}
           fontSize={size * 0.085}
-          fontWeight={900}
+          fontWeight={800}
           fill="var(--c-ink)"
           textAnchor="middle"
           letterSpacing="-0.03em"
@@ -139,11 +139,11 @@ export function ActivityClock({
         <text
           x={cx}
           y={cy + size * 0.058}
-          fontSize={9}
+          fontSize={12}
           fill="var(--c-ink-3)"
           textAnchor="middle"
         >
-          가장 붐비는 시각
+          최다
         </text>
       </svg>
 

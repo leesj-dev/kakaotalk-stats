@@ -21,7 +21,7 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   "그냥", "진짜", "근데", "그래서", "그러면", "그럼", "아니", "네", "예", "응",
   "음", "어", "아", "오", "와", "이제", "지금", "좀", "많이", "조금", "다시",
   "너무", "정말", "완전", "약간", "잘", "더", "덜", "또", "역시", "혹시",
-  "일단", "그리고", "하지만", "그런데", "그러니까", "왜냐면", "때문",
+  "일단", "무조건", "대부분", "머시기", "뭐시기", "모시", "그리고", "하지만", "그런데", "그러니까", "왜냐면", "때문",
   // 대화 잡음
   "말", "생각", "사람", "일", "때문", "이야기", "얘기", "느낌", "정신",
   // 카카오톡 산출물
@@ -36,7 +36,7 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   "you", "me", "my", "your", "we", "us", "our", "he", "she", "his", "her",
   "they", "them", "their", "i", "im", "its",
   // 감탄사·추임새 — 한국어 쪽 '그냥·진짜·근데'와 같은 자리
-  "oh", "ah", "eh", "um", "uh", "hmm", "hm", "haha", "hehe", "hoho", "wow",
+  "oh", "omg", "aha", "ah", "eh", "um", "uh", "hmm", "hm", "haha", "hehe", "hoho", "wow",
   "yeah", "yea", "yep", "yup", "nope", "nah", "ok", "okay", "lol", "yes", "no",
   "hi", "hello", "hey", "bye", "thanks", "thank", "please", "sorry", "well",
   "just", "really", "very", "too", "also", "now", "then", "still", "maybe",
@@ -44,13 +44,14 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
 
 /**
  * One-syllable nouns worth keeping. Everything else of length 1 is dropped,
- * because single-syllable output is overwhelmingly mis-segmentation.
+ * because single-syllable output is overwhelmingly mis-segmentation. A word that
+ * is also a counter or a suffix (개, 말, 차, 등) stays a stopword.
  */
 export const KEEP_SINGLE: ReadonlySet<string> = new Set([
   "밥", "술", "집", "돈", "책", "옷", "물", "잠", "폰", "약", "꿈", "땅",
   "산", "강", "비", "눈", "불", "빵", "국", "떡", "피", "살", "키", "값",
-  "차", "글", "곡", "춤", "쌀", "닭", "소", "개", "말", "몸", "손", "발",
-  "입", "코", "귀", "머리", "배", "등", "팔", "다리",
+  "글", "곡", "춤", "쌀", "닭", "소", "몸", "손", "발",
+  "입", "코", "귀", "머리", "배", "팔", "다리",
 ]);
 
 /**
@@ -101,3 +102,16 @@ export const JOSA_SUFFIXES: readonly string[] = [
   "은", "는", "이", "가", "을", "를", "에", "의", "와", "과", "도", "만",
   "로", "랑", "께", "야", "나", "며", "고", "든",
 ];
+
+/**
+ * Endings that new words pick up in chat, on top of the particles above. Used
+ * only where the chat itself shows the stem on its own; see `buzz.ts`.
+ */
+export const WORD_ENDINGS: readonly string[] = [
+  ...JOSA_SUFFIXES,
+  "이잖아", "잖아", "인데요", "인데", "이네요", "이네", "네요", "네", "이에요", "예요",
+  "이다", "이야", "이냐", "이지", "이죠", "이라", "이래", "이었어", "였어", "입니다",
+  "임", "인듯", "인가", "인", "이요", "요", "지", "죠", "냐", "다", "함", "하네",
+  "하다", "한다", "하는", "하자", "해요", "했다", "했어", "해", "하기", "된다", "됨",
+  "는다", "는데", "는", "았다", "었다", "았어", "었어", "아", "어", "음", "자", "고", "들",
+].sort((a, b) => b.length - a.length);

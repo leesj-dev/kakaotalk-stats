@@ -11,7 +11,7 @@ export function Tooltip({ tip, width }: { tip: TooltipState | null; width: numbe
     <div
       role="tooltip"
       data-export-hide="true"
-      className="pointer-events-none absolute z-20 min-w-[7rem] max-w-[15rem] rounded-sm border border-rule-strong bg-paper px-3 py-2 text-[0.75rem] leading-relaxed shadow-lg shadow-black/10"
+      className="pointer-events-none absolute z-20 min-w-[7rem] max-w-[15rem] rounded-xl border border-rule bg-paper px-3 py-2 text-[0.8125rem] leading-relaxed shadow-lg shadow-black/10"
       style={{
         left: tip.x,
         top: tip.y,
@@ -40,7 +40,7 @@ export function TipRows({
             {row.color !== undefined && (
               <span
                 aria-hidden="true"
-                className="size-2 shrink-0 rounded-[1px]"
+                className="size-2 shrink-0 rounded-[3px]"
                 style={{ background: row.color }}
               />
             )}

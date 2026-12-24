@@ -1,9 +1,11 @@
 export * from "./types";
 export { detectFormat, parseAuto, parseWithFormat, UnknownFormatError } from "./detect";
 export type { Detection } from "./detect";
-export { classify, extractDomains, URL_PATTERN } from "./classify";
-export { buildCorpus, corpusTransferables } from "./corpus";
+export { classify, extractDomains, URL_PATTERN, withoutLinks } from "./classify";
+export { buildCorpus, corpusTransferables, extendCorpus, messagesOf, presentSpeakers } from "./corpus";
+export { PARSER_SCHEMA, reparse, replaceCorpus, supersedes } from "./reparse";
 export { decodeBuffer } from "./decode";
+export { isZip, unzipTexts } from "./zip";
 
 import { buildCorpus } from "./corpus";
 import { decodeBuffer } from "./decode";
@@ -31,8 +33,8 @@ export interface ParseFilesOptions {
  */
 export function roomNameFromFilename(name: string): string {
   return name
-    .replace(/\.(txt|csv)$/i, "")
-    .replace(/^KakaoTalk(Chats?)?[_-]?/i, "")
+    .replace(/\.(txt|csv|zip)$/i, "")
+    .replace(/^KakaoTalk(?:_Chat|Chats?)?[_-]?/i, "")
     .replace(/^KakaoTalk_\d+_\d+/i, "")
     .replace(/^Talk_\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}[\s_]*\d{1,2}[:.]\d{2}(-\d+)?$/i, "")
     .replace(/[_-]?\d{4}[-_.]?\d{2}[-_.]?\d{2}.*$/, "")

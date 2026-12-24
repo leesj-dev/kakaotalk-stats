@@ -1,4 +1,4 @@
-import { isSystem, NO_SPEAKER, type Corpus } from "../parser";
+import { isSystem, NO_SPEAKER, presentSpeakers, type Corpus } from "../parser";
 
 export interface Range {
   /** epoch ms, inclusive */
@@ -43,10 +43,11 @@ export function speakerTotals(corpus: Corpus): Uint32Array {
 export function buildRoster(corpus: Corpus, excluded: Iterable<number> = []): Roster {
   const total = speakerTotals(corpus);
   const skip = new Set(excluded);
+  const present = presentSpeakers(corpus);
 
   const order = corpus.speakers
     .map((_, i) => i)
-    .filter((i) => !skip.has(i))
+    .filter((i) => present.has(i) && !skip.has(i))
     .sort((a, b) => total[b] - total[a] || a - b);
 
   const slot = new Int8Array(corpus.speakers.length).fill(-1);

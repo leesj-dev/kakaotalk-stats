@@ -16,7 +16,7 @@ export interface TimeReport {
   /** day × speaker, row-major. Lets short ranges skip the weekly roll-up. */
   dailyBySpeaker: Uint32Array;
 
-  /** week-start day indices (Monday), for the volume chart */
+  /** week-start day indices (Monday), contiguous, for the volume chart */
   weeks: number[];
   /** week × speaker, row-major */
   weeklyBySpeaker: Uint32Array;
@@ -161,9 +161,17 @@ export function analyzeTime(view: View, speakerCount: number): TimeReport {
   }
 
   // ---- flatten the week/month maps ----
-  const weeks = [...weekCounts.keys()].sort((a, b) => a - b);
+  // Silent weeks and months stay in, or the axis would close up over them.
+  const weeksObserved = [...weekCounts.keys()].sort((a, b) => a - b);
+  const weeks: number[] = [];
+  if (weeksObserved.length > 0) {
+    for (let w = weeksObserved[0]; w <= weeksObserved[weeksObserved.length - 1]; w += 7) weeks.push(w);
+  }
   const weeklyBySpeaker = new Uint32Array(weeks.length * speakerCount);
-  weeks.forEach((w, i) => weeklyBySpeaker.set(weekCounts.get(w)!, i * speakerCount));
+  weeks.forEach((w, i) => {
+    const row = weekCounts.get(w);
+    if (row !== undefined) weeklyBySpeaker.set(row, i * speakerCount);
+  });
 
   const monthsObserved = [...monthCounts.keys()].sort((a, b) => a - b);
   const months: number[] = [];

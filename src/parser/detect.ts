@@ -1,5 +1,5 @@
 import type { ParseResult, SourceFormat } from "./types";
-import { splitLines } from "./formats/common";
+import { SAVED_AT, SAVED_AT_EN, splitLines } from "./formats/common";
 import { ANDROID_ANCHOR, IOS_ANCHOR, parseDatedTxt } from "./formats/datedTxt";
 import { IOS_EN_ANCHOR, parseIosEn } from "./formats/iosEn";
 import { PC_ANCHOR, parsePcTxt } from "./formats/pcTxt";
@@ -18,6 +18,8 @@ const SAMPLE_LINES = 2000;
 /** Below this share of sampled lines we do not trust the guess. */
 const MIN_RATIO = 0.15;
 const MIN_HITS = 3;
+/** This many headers are no accident, however long the messages between them. */
+const PLENTY = 10;
 
 export interface Detection {
   format: SourceFormat;
@@ -56,7 +58,7 @@ export function detectFormat(text: string): Detection | null {
   for (const [format] of ANCHORS) scores[format] = hits[format] / sample.length;
 
   // The CSV header is unambiguous; nothing else in any format produces it.
-  if (sample.some((l) => CSV_HEADER.test(l)) && hits.csv >= MIN_HITS) {
+  if (sample.some((l) => CSV_HEADER.test(l)) && hits.csv > 0) {
     return { format: "csv", confidence: Math.max(scores.csv, 0.9), scores };
   }
 
@@ -65,7 +67,13 @@ export function detectFormat(text: string): Detection | null {
     if (scores[format] > scores[best]) best = format;
   }
 
-  if (hits[best] < MIN_HITS || scores[best] < MIN_RATIO) return null;
+  // The last part of a split export may hold a single message. Its own title
+  // block says what it is.
+  const titled = sample.slice(0, 5).some((l) => SAVED_AT.test(l) || SAVED_AT_EN.test(l));
+  if (titled && hits[best] > 0) return { format: best, confidence: Math.max(scores[best], 0.9), scores };
+  if (hits[best] < MIN_HITS) return null;
+  const runnerUp = Math.max(...ANCHORS.filter(([f]) => f !== best).map(([f]) => hits[f]));
+  if (scores[best] < MIN_RATIO && !(hits[best] >= PLENTY && hits[best] >= runnerUp * 5)) return null;
   return { format: best, confidence: scores[best], scores };
 }
 
@@ -85,8 +93,9 @@ export function parseWithFormat(text: string, format: SourceFormat): ParseResult
 }
 
 export class UnknownFormatError extends Error {
-  constructor() {
-    super("카카오톡 대화 파일 형식을 인식하지 못했습니다.");
+  /** `name` when the reader picked several files and has to know which. */
+  constructor(name?: string) {
+    super(name === undefined ? "카카오톡 대화 파일 형식을 인식하지 못했습니다." : `카카오톡 대화 파일이 아닌 것 같습니다: ${name}`);
     this.name = "UnknownFormatError";
   }
 }

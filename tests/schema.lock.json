@@ -1,0 +1,12 @@
+{
+  "schema": {
+    "parser": 2,
+    "nouns": 12,
+    "report": 15
+  },
+  "hash": {
+    "parser": "0c46436e49b5c592",
+    "nouns": "5942feac7abe6b8e",
+    "report": "d90685adf9527e77"
+  }
+}

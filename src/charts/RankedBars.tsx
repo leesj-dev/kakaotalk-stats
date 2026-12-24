@@ -4,72 +4,71 @@ export interface RankedBarDatum {
   key: string;
   label: string;
   value: number;
-  /** Identity colour. Omit for a single-series chart — every bar gets slot 1. */
+  /** Identity colour. Omit for a single-series chart — every bar is neutral. */
   color?: string;
-  /** Secondary line under the label. */
+  /** Printed after the value. */
   sub?: string;
 }
 
 export interface RankedBarsProps {
   data: RankedBarDatum[];
   format: (value: number) => string;
-  /** Shared ceiling, so several small-multiple charts stay comparable. */
-  max?: number;
-  labelWidth?: string;
-  highlight?: string | null;
+  /** Taller bars, for the one chart a page leads with. */
+  large?: boolean;
 }
+
+/** Drawn larger than text: at the size of a letter a face is a smudge. */
+const EMOJI = /^[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+
+/** In rem. One emoji can be ten code units long, so its length says nothing. */
+const labelWidth = (label: string) => (EMOJI.test(label) ? 1.75 : 0.5 + 0.95 * Math.max(2, label.length));
 
 /**
  * Horizontal bars with the value direct-labelled at the end of each row.
  *
  * Built from block elements rather than SVG so the labels are real text —
- * selectable, wrappable, and correct at any zoom. Four of the eight light-mode
- * series colours sit under 3:1 on paper, and the direct labels are what makes
- * that legal.
+ * selectable, wrappable, and correct at any zoom.
  */
 export function RankedBars({
   data,
   format,
-  max,
-  labelWidth = "minmax(4.5rem, 8rem)",
-  highlight = null,
+  large = false,
 }: RankedBarsProps) {
-  const ceiling = max ?? Math.max(1, ...data.map((d) => d.value));
+  const ceiling = Math.max(Number.EPSILON, ...data.map((d) => d.value));
+  // Reserved beside every bar alike: letting a long bar shrink to fit its own
+  // figure would break the proportions between them.
+  const tail = 1 + 0.6 * Math.max(0, ...data.map((d) => `${format(d.value)} ${d.sub ?? ""}`.length));
+
+  // One em per Hangul syllable, up to a width where truncating is the better deal.
+  const labels = Math.min(7.5, Math.max(1.75, ...data.map((d) => labelWidth(d.label))));
 
   return (
-    <ul className="space-y-2.5">
-      {data.map((d) => {
-        const dim = highlight !== null && highlight !== d.key;
-        return (
-          <li
-            key={d.key}
-            className="grid items-center gap-3 transition-opacity"
-            style={{
-              gridTemplateColumns: `${labelWidth} 1fr auto`,
-              opacity: dim ? 0.35 : 1,
-            }}
-          >
-            <div className="min-w-0">
-              <p className="truncate text-[0.82rem] font-medium">{d.label}</p>
-              {d.sub !== undefined && (
-                <p className="truncate text-[0.68rem] text-ink-3">{d.sub}</p>
-              )}
-            </div>
-
-            <div className="h-3 min-w-0">
-              <div
-                className="h-full rounded-r-[4px] transition-[width] duration-500"
-                style={{
-                  width: `${Math.max(0.4, (d.value / ceiling) * 100)}%`,
-                  background: d.color ?? "var(--c-s1)",
-                }}
-              />
-            </div>
-
-            <span className="tabular-nums text-[0.78rem] text-ink-2">{format(d.value)}</span>
-          </li>
-        );
-      })}
+    <ul className="space-y-3">
+      {data.map((d) => (
+        <li
+          key={d.key}
+          title={d.sub}
+          className="grid items-center gap-3"
+          style={{ gridTemplateColumns: `${labels}rem minmax(0, 1fr)` }}
+        >
+          <p className={EMOJI.test(d.label) ? "whitespace-nowrap text-2xl leading-none" : "truncate text-[0.9375rem] font-semibold"}>
+            {d.label}
+          </p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div
+              className={["min-w-1 shrink-0", large ? "h-9 rounded-[4px_18px_18px_18px]" : "h-6 rounded-[4px_12px_12px_12px]"].join(" ")}
+              style={{
+                width: `calc((100% - ${tail}rem) * ${d.value / ceiling})`,
+                background: d.color ?? "var(--c-mark-strong)",
+              }}
+            />
+            <span className="tnum shrink-0 whitespace-nowrap text-sm text-ink-3">
+              {format(d.value)}
+              {d.sub !== undefined && <span className="ml-1.5">{d.sub}</span>}
+            </span>
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -99,7 +98,7 @@ export function WordRanking({
           >
             {w.word}
           </span>
-          <span className="text-[0.65rem] tabular-nums text-ink-3">
+          <span className="text-[0.8125rem] tabular-nums text-ink-3">
             {format?.(w.count) ?? w.count}
           </span>
         </li>

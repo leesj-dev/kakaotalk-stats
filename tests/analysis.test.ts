@@ -16,7 +16,8 @@ import {
   normalizeForTokens,
   REPLY_CAP_MS,
   replyAxis,
-  binOfGap,
+  DIST_BINS,
+  spread,
   ruleStripJosa,
   weekdayOf,
   dayIndex,
@@ -247,6 +248,21 @@ describe("relationship network", () => {
     expect(narinDasom.oe).toBeGreaterThan(gaonNarin.oe);
     expect(net.pairs[0]).toBe(narinDasom);
   });
+
+  it("reads 1 for a pair with nobody else to answer", () => {
+    const corpus = synth(["09:00 가온: 안녕", "09:01 나린: 안녕", "09:02 가온: 밥", "09:03 나린: 응"]);
+    const { pairs } = analyzeNetwork(collectReplies(buildView(corpus, fullRange(corpus))), 2);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].oe).toBeCloseTo(1);
+  });
+
+  it("does not put every pair above chance in a room of three taking turns", () => {
+    const order = ["가온", "나린", "다솜", "가온", "다솜", "나린"];
+    const corpus = synth(Array.from({ length: 48 }, (_, i) => `09:${String(i).padStart(2, "0")} ${order[i % 6]}: 말`));
+    const { pairs } = analyzeNetwork(collectReplies(buildView(corpus, fullRange(corpus))), 3);
+    expect(pairs).toHaveLength(3);
+    for (const p of pairs) expect(Math.abs(p.oe - 1)).toBeLessThan(0.15);
+  });
 });
 
 describe("tokenizer", () => {
@@ -274,7 +290,8 @@ describe("tokenizer", () => {
   });
 
   it("morphological analyser collapses inflections and keeps real nouns", async () => {
-    const tok = await createTokenizer({ properNouns: ["가온", "나린"] });
+    const tok = await createTokenizer();
+    tok.learn(["가온", "나린"]);
     expect(tok.mode).toBe("morph");
 
     const of = (s: string) => [...tok.nouns(s)];
@@ -349,8 +366,12 @@ describe("minute-resolution exports", () => {
     expect(axis.to(60_000)).toBeLessThan(axis.to(600_000));
     expect(axis.to(REPLY_CAP_MS)).toBeCloseTo(1, 5);
 
-    expect(binOfGap(0, 60_000)).toBe(0);
-    expect(binOfGap(600_000, 60_000)).toBeGreaterThan(0);
+    const none = new Float64Array(DIST_BINS);
+    spread(none, 0, 60_000, 1);
+    expect(none[0]).toBeGreaterThan(0);
+    const ten = new Float64Array(DIST_BINS);
+    spread(ten, 600_000, 60_000, 1);
+    expect(ten[0]).toBe(0);
   });
 });
 
@@ -461,5 +482,41 @@ describe("full report", () => {
     for (const t of report.titles) {
       expect(report.speakers[t.speaker]).toBeTruthy();
     }
+  });
+});
+
+describe("titles measure what they say", () => {
+  function report(lines: Array<[string, string]>) {
+    const base = new Date(2024, 2, 4, 9, 0, 0).getTime();
+    const messages = lines.map(([speaker, text], i) => ({ ts: base + i * 60_000, speaker, text }));
+    return buildReport(
+      buildCorpus([{ format: "csv", roomName: "t", savedAt: null, messages, skippedLines: 0 }], {
+        roomId: "t",
+        roomName: "t",
+      }),
+      { tokenizer: createRuleTokenizer() },
+    );
+  }
+  const trait = (r: ReturnType<typeof report>, name: string) => r.traits[r.speakers.indexOf(name)];
+
+  it("does not count crying as laughing, or laughing as abbreviating", () => {
+    const r = report([
+      ["가온", "ㅠㅠㅠ"], ["나린", "ㅋㅋㅋ"], ["다솜", "ㅇㅋ"],
+    ]);
+    expect(trait(r, "가온").laughRate).toBe(0);
+    expect(trait(r, "나린").laughRate).toBe(1);
+    expect(["가온", "나린", "다솜"].map((n) => trait(r, n).chosungRate)).toEqual([0, 0, 1]);
+  });
+
+  it("does not hand 어휘부자 to whoever said least", () => {
+    const vocabulary = Array.from({ length: 400 }, (_, i) => `낱말${String.fromCharCode(0xac00 + i * 7)}`);
+    const lines: Array<[string, string]> = [];
+    // 가온 uses 400 words over and over; 나린 has 30 and stops at 600 tokens.
+    for (let i = 0; i < 4000; i++) lines.push(["가온", vocabulary[i % 400]]);
+    for (let i = 0; i < 600; i++) lines.push(["나린", vocabulary[i % 30]]);
+    for (let i = 0; i < 60; i++) lines.push(["다솜", vocabulary[i]]);
+    const r = report(lines);
+    expect(trait(r, "가온").vocabularyRichness).toBeGreaterThan(trait(r, "나린").vocabularyRichness * 3);
+    expect(trait(r, "다솜").vocabularyRichness).toBeNaN();
   });
 });

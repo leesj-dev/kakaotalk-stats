@@ -1,110 +1,147 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { Range, Report } from "../analysis";
-import { formatDay } from "../analysis";
+import { useEffect, useState } from "react";
+import type { Report } from "../analysis";
 import { dayIndex, dayIndexToTs, DAY_MS } from "../analysis/dates";
+import { formatSpan, longDay } from "../report/format";
 import { useSession } from "../store/session";
 import * as worker from "../worker/client";
 import type { SpeakerSummary } from "../worker/client";
+import { Popover } from "./Popover";
 import { RangeSlider } from "./RangeSlider";
+import { ScrollArea } from "./ScrollArea";
+import { Segmented } from "./Segmented";
 import { SpeakerToggleList } from "./SpeakerToggleList";
 
+/** `days` before the last one, which counts as well: a month is 30 days. */
 const PRESETS = [
-  { id: "all", label: "전체", days: null },
-  { id: "y1", label: "1년", days: 365 },
-  { id: "m6", label: "6개월", days: 182 },
-  { id: "m3", label: "3개월", days: 91 },
-  { id: "m1", label: "1개월", days: 30 },
-] as const;
+  { label: "1년", days: 364 },
+  { label: "6개월", days: 181 },
+  { label: "3개월", days: 90 },
+  { label: "1개월", days: 29 },
+];
 
 /**
- * One filter row above everything it scopes.
- *
- * Not per-chart controls: every figure below re-renders against the same slice,
- * so two charts can never be showing different periods.
+ * One filter row above everything it scopes, so two charts can never be
+ * showing different periods. A page that sets its own period hides that half.
  */
-export function FilterBar({ report }: { report: Report }) {
+export function FilterBar({ report, period = true }: { report: Report; period?: boolean }) {
   const changeRange = useSession((s) => s.changeRange);
-  const changeExcluded = useSession((s) => s.changeExcluded);
 
-  const firstDay = useMemo(() => dayIndex(report.fullRange.from), [report.fullRange.from]);
-  const lastDay = useMemo(() => dayIndex(report.fullRange.to), [report.fullRange.to]);
-  const spanDays = lastDay - firstDay;
+  const first = dayIndex(report.fullRange.from);
+  const last = dayIndex(report.fullRange.to);
+  const from = Math.max(first, dayIndex(report.range.from));
+  const to = Math.min(last, dayIndex(report.range.to));
 
-  const [days, setDays] = useState<[number, number]>([firstDay, lastDay]);
-  const [preset, setPreset] = useState<string>("all");
+  const presets = PRESETS.filter((p) => p.days < last - first);
+  const active =
+    from === first && to === last ? 0 : to === last ? 1 + presets.findIndex((p) => last - p.days === from) : 0;
+  const custom = active === 0 && !(from === first && to === last);
 
-  useEffect(() => {
-    setDays([firstDay, lastDay]);
-    setPreset("all");
-  }, [firstDay, lastDay]);
-
-  const applyDays = ([from, to]: [number, number], id: string) => {
-    setDays([from, to]);
-    setPreset(id);
-    if (from === firstDay && to === lastDay) {
-      void changeRange(null);
-      return;
-    }
-    const range: Range = {
-      from: dayIndexToTs(from),
-      // Inclusive of the whole last day.
-      to: dayIndexToTs(to) + DAY_MS - 1,
-    };
-    void changeRange(range);
+  const apply = (a: number, b: number) => {
+    if (a <= first && b >= last) void changeRange(null);
+    // Inclusive of the whole last day.
+    else void changeRange({ from: dayIndexToTs(a), to: dayIndexToTs(b + 1) - 1 });
   };
 
-  const available = PRESETS.filter((p) => p.days === null || p.days < spanDays);
-
   return (
-    <div className="sticky top-14 z-30 -mx-5 border-b border-rule bg-paper/85 px-5 py-2.5 backdrop-blur-md sm:top-16 sm:-mx-8 sm:px-8">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {available.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => applyDays(option.days === null ? [firstDay, lastDay] : [Math.max(firstDay, lastDay - option.days), lastDay], option.id)}
-              aria-pressed={preset === option.id}
-              className={[
-                "rounded-full border px-3 py-1 text-[0.75rem] transition-colors",
-                preset === option.id ? "border-ink bg-ink text-paper" : "border-rule text-ink-2 hover:border-ink hover:text-ink",
-              ].join(" ")}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-
-        {spanDays > 1 && (
-          <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
-            <RangeSlider
-              min={firstDay}
-              max={lastDay}
-              value={days}
-              onInput={setDays}
-              onCommit={(next) => applyDays(next, "custom")}
-              format={formatDay}
-            />
-          </div>
-        )}
-
-        <div className="ml-auto flex items-center gap-3">
-          <SpeakerFilter
-            report={report}
-            onChange={changeExcluded}
+    <div className="relative flex w-full flex-wrap items-center gap-2 sm:w-auto" data-export-hide="true">
+      {period && presets.length > 0 && (
+        <div className="w-full sm:w-auto">
+          <Segmented
+            label="기간"
+            options={["전체", ...presets.map((p) => p.label)]}
+            active={custom ? -1 : active}
+            onChange={(i) => apply(i === 0 ? first : last - presets[i - 1].days, last)}
           />
         </div>
-      </div>
+      )}
+      {period && last > first && <DateFilter key={`${from}-${to}`} first={first} last={last} from={from} to={to} custom={custom} onApply={apply} />}
+      <SpeakerFilter report={report} />
     </div>
   );
 }
 
+const toInput = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+function DateFilter({
+  first,
+  last,
+  from,
+  to,
+  custom,
+  onApply,
+}: {
+  first: number;
+  last: number;
+  from: number;
+  to: number;
+  custom: boolean;
+  onApply: (from: number, to: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(toInput(from));
+  const [end, setEnd] = useState(toInput(to));
+
+  const a = Date.parse(start) / DAY_MS;
+  const b = Date.parse(end) / DAY_MS;
+  const valid = a <= b && a >= first && b <= last;
+
+  return (
+    <Popover
+      trigger={custom ? formatSpan(from, to) : "날짜 선택"}
+      label="날짜 선택"
+      open={open}
+      onOpenChange={setOpen}
+      className="p-4 sm:w-80"
+    >
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setOpen(false);
+          onApply(a, b);
+        }}
+      >
+        <RangeSlider
+          min={first}
+          max={last}
+          value={valid ? [a, b] : [from, to]}
+          onChange={([s, e]) => {
+            setStart(toInput(s));
+            setEnd(toInput(e));
+          }}
+          format={longDay}
+        />
+        {[
+          { label: "시작", value: start, set: setStart },
+          { label: "끝", value: end, set: setEnd },
+        ].map((field) => (
+          <label key={field.label} className="grid grid-cols-[2.5rem_1fr] items-center text-sm font-semibold">
+            {field.label}
+            <input
+              type="date"
+              required
+              min={toInput(first)}
+              max={toInput(last)}
+              value={field.value}
+              onChange={(e) => field.set(e.target.value)}
+              className="min-h-11 w-full rounded-xl bg-paper-deep px-3 font-normal"
+            />
+          </label>
+        ))}
+        <button type="submit" disabled={!valid} className="btn btn-now">
+          적용
+        </button>
+      </form>
+    </Popover>
+  );
+}
+
 /** Re-opens the same picker the reader saw before analysis. */
-function SpeakerFilter({ report, onChange }: { report: Report; onChange: (excluded: number[]) => void }) {
+function SpeakerFilter({ report }: { report: Report }) {
+  const changeExcluded = useSession((s) => s.changeExcluded);
   const [open, setOpen] = useState(false);
   const [speakers, setSpeakers] = useState<SpeakerSummary[] | null>(null);
   const [excluded, setExcluded] = useState<Set<number>>(() => new Set(report.excluded));
-  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => setExcluded(new Set(report.excluded)), [report.excluded]);
 
@@ -116,61 +153,37 @@ function SpeakerFilter({ report, onChange }: { report: Report; onChange: (exclud
       .catch(() => setSpeakers([]));
   }, [open, speakers, report.roomId]);
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (box.current !== null && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [open]);
-
-  const changed = [...excluded].sort((a, b) => a - b).join(",") !== [...report.excluded].join(",");
+  const next = [...excluded].sort((a, b) => a - b);
+  const changed = next.join(",") !== report.excluded.join(",");
 
   return (
-    <div
-      ref={box}
-      className="relative"
+    <Popover
+      trigger={`대화자 ${report.order.length}명`}
+      label="대화자"
+      open={open}
+      onOpenChange={setOpen}
+      className="p-3 sm:w-72"
     >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="rounded-full border border-rule px-3 py-1 text-[0.75rem] text-ink-2 transition-colors hover:border-ink hover:text-ink"
-      >
-        대화자 {report.order.length}명{report.excluded.length > 0 && <span className="ml-1 text-ink-3">· {report.excluded.length} 제외</span>}
-      </button>
-
-      {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-[17rem] rounded-sm border border-rule-strong bg-paper p-3 shadow-xl shadow-black/10">
-          {speakers === null ? (
-            <p className="px-2 py-4 text-center text-[0.78rem] text-ink-3">불러오는 중…</p>
-          ) : (
-            <>
-              <p className="px-2 pb-2 text-[0.7rem] text-ink-3">분석에서 뺄 사람의 체크를 해제하세요.</p>
-              <div className="max-h-64 overflow-y-auto">
-                <SpeakerToggleList
-                  speakers={speakers}
-                  excluded={excluded}
-                  onChange={setExcluded}
-                  dense
-                />
-              </div>
-              <button
-                type="button"
-                disabled={!changed}
-                onClick={() => {
-                  onChange([...excluded].sort((a, b) => a - b));
-                  setOpen(false);
-                }}
-                className="mt-3 w-full rounded-sm border border-ink bg-ink py-1.5 text-[0.78rem] text-paper transition-opacity hover:opacity-85 disabled:opacity-30"
-              >
-                다시 분석
-              </button>
-            </>
-          )}
-        </div>
+      {speakers === null ? (
+        <p className="px-2 py-4 text-center text-sm text-ink-3">불러오는 중</p>
+      ) : (
+        <>
+          <ScrollArea axis="y" className="max-h-72 overflow-hidden">
+            <SpeakerToggleList speakers={speakers} excluded={excluded} onChange={setExcluded} dense />
+          </ScrollArea>
+          <button
+            type="button"
+            disabled={!changed || excluded.size >= speakers.length}
+            onClick={() => {
+              setOpen(false);
+              void changeExcluded(next);
+            }}
+            className="btn btn-now mt-3 w-full"
+          >
+            적용
+          </button>
+        </>
       )}
-    </div>
+    </Popover>
   );
 }

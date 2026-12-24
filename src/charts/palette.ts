@@ -39,11 +39,11 @@ export function divergingColor(ratio: number, maxLog = Math.log(3)): string {
 }
 
 export const DIVERGING_LEGEND: ReadonlyArray<{ color: string; label: string }> = [
-  { color: "var(--c-div-neg-3)", label: "훨씬 적게" },
+  { color: "var(--c-div-neg-3)", label: "적게" },
   { color: "var(--c-div-neg-2)", label: "" },
   { color: "var(--c-div-neg-1)", label: "" },
-  { color: "var(--c-div-mid)", label: "우연 수준" },
+  { color: "var(--c-div-mid)", label: "예상만큼" },
   { color: "var(--c-div-pos-1)", label: "" },
   { color: "var(--c-div-pos-2)", label: "" },
-  { color: "var(--c-div-pos-3)", label: "훨씬 자주" },
+  { color: "var(--c-div-pos-3)", label: "자주" },
 ];

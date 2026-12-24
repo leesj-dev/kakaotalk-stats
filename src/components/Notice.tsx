@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useSession } from "../store/session";
 
 /** Errors and soft warnings, stacked bottom-left so they never cover a chart. */
@@ -12,12 +13,12 @@ export function Notice() {
   return (
     <div className="fixed inset-x-4 bottom-4 z-50 flex flex-col gap-2 sm:inset-x-auto sm:left-8 sm:max-w-sm">
       {error !== null && (
-        <Toast tone="error" onDismiss={dismissError}>
+        <Toast role="alert" onDismiss={dismissError}>
           {error}
         </Toast>
       )}
       {warning !== null && (
-        <Toast tone="warning" onDismiss={dismissWarning}>
+        <Toast role="status" onDismiss={dismissWarning}>
           {warning}
         </Toast>
       )}
@@ -25,40 +26,13 @@ export function Notice() {
   );
 }
 
-function Toast({
-  tone,
-  children,
-  onDismiss,
-}: {
-  tone: "error" | "warning";
-  children: React.ReactNode;
-  onDismiss: () => void;
-}) {
+function Toast({ role, children, onDismiss }: { role: "alert" | "status"; children: ReactNode; onDismiss: () => void }) {
   return (
-    <div
-      role={tone === "error" ? "alert" : "status"}
-      className={[
-        "flex items-start gap-3 rounded-sm border px-4 py-3 text-[0.82rem] leading-relaxed shadow-lg shadow-black/5",
-        tone === "error"
-          ? "border-accent bg-accent-soft text-ink"
-          : "border-rule-strong bg-paper-deep text-ink-2",
-      ].join(" ")}
-    >
-      <p className="flex-1">{children}</p>
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="닫기"
-        className="-mr-1 -mt-1 shrink-0 p-1 text-ink-3 hover:text-ink"
-      >
-        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            d="m4 4 8 8M12 4l-8 8"
-          />
+    <div role={role} className="flex items-start gap-2 rounded-2xl bg-ink py-2 pl-5 pr-2 text-[0.9375rem] leading-relaxed text-paper shadow-lg shadow-black/15">
+      <p className="flex-1 py-2">{children}</p>
+      <button type="button" onClick={onDismiss} aria-label="닫기" className="grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-paper">
+        <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+          <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" d="m4 4 8 8M12 4l-8 8" />
         </svg>
       </button>
     </div>

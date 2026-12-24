@@ -9,11 +9,17 @@
 /** Breathing room around the card, so it does not read as a screenshot crop. */
 const PAD = 28;
 
-export async function exportNodeToPng(node: HTMLElement, filename: string): Promise<void> {
+export async function exportNodeToPng(
+  node: HTMLElement,
+  filename: string,
+  /** A picture that already has its own margins, saved at exactly this size ×2. */
+  exact?: { width: number; height: number },
+): Promise<void> {
   const { domToPng } = await import("modern-screenshot");
 
   const surface = getComputedStyle(document.body).backgroundColor;
-  const rect = node.getBoundingClientRect();
+  const width = exact?.width ?? Math.ceil(node.getBoundingClientRect().width);
+  const height = exact?.height ?? node.getBoundingClientRect().height;
 
   // Capture a padded *clone* rather than padding the live node: injecting
   // padding into the real element changes its content box, which pushes the
@@ -24,24 +30,29 @@ export async function exportNodeToPng(node: HTMLElement, filename: string): Prom
     "position:fixed",
     "left:-100000px",
     "top:0",
-    `width:${Math.ceil(rect.width)}px`,
-    `padding:${PAD}px`,
+    `width:${width}px`,
+    `padding:${exact === undefined ? PAD : 0}px`,
     "box-sizing:content-box",
     `background:${surface}`,
   ].join(";");
 
   const clone = node.cloneNode(true) as HTMLElement;
-  clone.style.width = `${Math.ceil(rect.width)}px`;
+  clone.style.width = `${width}px`;
   wrapper.appendChild(clone);
   document.body.appendChild(wrapper);
+
+  // A clone starts scrolled to the left; the picture should show what is on screen.
+  const scrolled = node.querySelectorAll("[data-scroll-viewport]");
+  clone.querySelectorAll("[data-scroll-viewport]").forEach((box, i) => (box.scrollLeft = scrolled[i].scrollLeft));
 
   try {
     // A whole report is ~10 000 px tall; at 2× that is past what browsers will
     // rasterise in one canvas, so tall captures drop to 1×.
-    const scale = rect.height > 4_000 ? 1 : 2;
+    const scale = height > 4_000 ? 1 : 2;
     const dataUrl = await domToPng(wrapper, {
       scale,
       backgroundColor: surface,
+      features: { restoreScrollPosition: true },
       filter: (element) =>
         !(element instanceof HTMLElement && element.dataset.exportHide === "true"),
     });

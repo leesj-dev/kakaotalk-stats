@@ -18,11 +18,12 @@ import {
  * row and the CSV header both recur mid-file and the timeline is not monotonic.
  * That makes it a better stress case than a plain export, not a worse one.
  */
-const GOLDEN = `${process.env.HOME}/Documents/Code/kakaotalk-stats/public/testChat.txt`;
+const GOLDEN = new URL("../build/testChat.txt", import.meta.url);
 const available = existsSync(GOLDEN);
 
 describe.skipIf(!available)("golden: 310k-line macOS CSV export", () => {
-  const text = readFileSync(GOLDEN, "utf8");
+  // A skipped suite still runs its body, so the read has to tolerate absence.
+  const text = available ? readFileSync(GOLDEN, "utf8") : "";
 
   it("detects the format without being told", () => {
     expect(detectFormat(text)?.format).toBe("csv");
@@ -53,9 +54,7 @@ describe.skipIf(!available)("golden: 310k-line macOS CSV export", () => {
     // The 31 splice points in this particular file have no newline before the
     // header, so the header shares a physical line with the message above it and
     // no line-oriented parser can separate them — hence the "\n" in the needle.
-    for (let i = 0; i < corpus.n; i++) {
-      expect(messageText(corpus, i)).not.toContain("\nDate,User,Message");
-    }
+    expect(corpus.text).not.toContain("\nDate,User,Message");
   });
 
   it("keeps commas inside messages", () => {
@@ -71,9 +70,7 @@ describe.skipIf(!available)("golden: 310k-line macOS CSV export", () => {
   });
 
   it("keeps the timeline sorted", () => {
-    for (let i = 1; i < corpus.n; i++) {
-      expect(corpus.ts[i]).toBeGreaterThanOrEqual(corpus.ts[i - 1]);
-    }
+    expect(corpus.ts.findIndex((ts, i) => i > 0 && ts < corpus.ts[i - 1])).toBe(-1);
   });
 
   it("parses in well under the budget", () => {

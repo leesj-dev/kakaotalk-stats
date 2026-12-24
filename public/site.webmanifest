@@ -1,0 +1,30 @@
+{
+  "name": "톡결산",
+  "short_name": "톡결산",
+  "description": "카카오톡 대화 파일로 유행어, 시간대, 답장 속도, 관계를 분석합니다. 파일은 이 브라우저 밖으로 나가지 않습니다.",
+  "lang": "ko",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

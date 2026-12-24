@@ -1,38 +1,34 @@
 import { useMemo } from "react";
 import type { Report } from "../analysis";
-import { BUCKET_LABELS, formatDuration, formatMonth, formatReplyTime } from "../analysis";
+import { BUCKET_LABELS, formatDuration, formatReplyTime } from "../analysis";
 import { BucketBars } from "../charts/BucketBars";
 import { ColumnChart } from "../charts/ColumnChart";
 import { DataRow, DataTable, Figure } from "../charts/Figure";
 import { RangeDots } from "../charts/RangeDots";
 import { RidgeLine } from "../charts/RidgeLine";
 import { TrendLines } from "../charts/TrendLines";
-import { Section } from "./Section";
+import { monthTicks, periodLabel } from "./format";
+import { Empty, Section } from "./Section";
 import { StatTile, TileRow } from "./StatTile";
-import { count, legendOf, pct, useSpeakers } from "./useSpeakers";
+import { count, fastestReplier, legendOf, pct, REPLIES_ENOUGH, useSpeakers } from "./useSpeakers";
 
-const MEDIAN_NOTE =
-  "점이 중앙값, 굵은 선은 절반이 들어가는 구간(25–75%), 옅은 선은 느린 10%까지입니다. 가로축은 로그 눈금입니다.";
-const BUCKET_NOTE =
-  "답장이 어느 구간에 얼마나 몰렸는지의 비율입니다. 중앙값이 서로 같아도 이 구성은 사람마다 다릅니다.";
+const MEDIAN_NOTE = "점: 중앙값, 굵은 선: 가운데 50%, 옅은 선: 느린 10%까지";
 
 export function Replies({ report }: { report: Report }) {
   const speakers = useSpeakers(report);
   const { replies } = report;
   const coarse = replies.resolutionMs > 1_000;
 
-  const withData = speakers.filter((s) => replies.perSpeaker[s.index]?.count >= 20);
+  const withData = speakers.filter((s) => replies.perSpeaker[s.index]?.count >= REPLIES_ENOUGH);
 
   const monthPeriods = useMemo(
-    () => replies.months.map((m) => ({ key: m, label: formatMonth(m) })),
+    () => replies.months.map((key, i) => ({ key, label: periodLabel({ unit: "month", keys: replies.months }, i) })),
     [replies.months],
   );
 
-  const fastest = [...withData].sort(
-    (a, b) => replies.perSpeaker[b.index].within1min - replies.perSpeaker[a.index].within1min,
-  )[0];
+  const fastest = fastestReplier(report);
 
-  if (replies.events === 0 || withData.length === 0) return null;
+  if (replies.events === 0 || withData.length === 0) return <Empty>답장이 부족해 분석할 수 없습니다.</Empty>;
 
   /*
    * Which quantity leads the charts depends on what the file can measure.
@@ -56,61 +52,32 @@ export function Replies({ report }: { report: Report }) {
   }));
 
   return (
-    <Section
-      id="replies"
-      numeral="05"
-      title="답장"
-      lede={`앞사람과 다른 사람이 ${formatDuration(replies.capMs)} 안에 말했을 때만 답장으로 셉니다. 그보다 오래 걸린 말은 답장이 아니라 새 대화의 시작이라고 봤습니다.`}
-    >
+    <Section>
+      <div className="space-y-5">
       <TileRow>
-        <StatTile label="답장으로 센 횟수" value={count(replies.events)} unit="번" size="lg" />
-        <StatTile
-          label="전체 중앙값"
-          value={formatReplyTime(replies.overallMedian, replies.resolutionMs)}
-          size="lg"
-          note="평균이 아니라 중앙값입니다"
-        />
-        <StatTile
-          label="1분 안에 답한 비율"
-          value={pct(replies.overallWithin1min)}
-          size="lg"
-          note="전체 답장 기준"
-        />
+        <StatTile label="답장" value={`${count(replies.events)}번`} />
+        <StatTile label="중앙값" value={formatReplyTime(replies.overallMedian, replies.resolutionMs)} />
+        <StatTile label="1분 안에 답장" value={pct(replies.overallWithin1min)} />
         <StatTile
           label="가장 빠른 사람"
-          value={fastest === undefined ? "—" : fastest.name}
-          size="md"
-          note={
-            fastest === undefined
-              ? undefined
-              : `1분 내 ${pct(replies.perSpeaker[fastest.index].within1min)}`
-          }
-        />
-        <StatTile
-          label="시간 해상도"
-          value={coarse ? "1분" : "1초"}
-          size="lg"
-          note={coarse ? "txt 내보내기는 초를 기록하지 않습니다" : "csv 내보내기"}
+          value={fastest === null ? "없음" : report.speakers[fastest]}
+          note={fastest === null ? undefined : `1분 안에 ${pct(replies.perSpeaker[fastest].within1min)}`}
         />
       </TileRow>
 
-      {coarse && (
-        <p className="-mt-8 max-w-[62ch] rounded-sm border border-rule bg-paper-deep px-4 py-3 text-[0.78rem] leading-relaxed text-ink-2">
-          이 파일은 분 단위까지만 기록돼 있어, 같은 분 안에 오간 답장은 모두 0초로 보입니다.
-          {leadWithMedian
-            ? " 그래서 1분보다 짧은 값은 ‘1분 미만’으로만 적었습니다."
-            : " 중앙값만으로는 사람을 가르기 어려워, 아래 그래프는 ‘어느 구간에 얼마나 몰렸는지’를 기준으로 그렸습니다."}{" "}
-          초 단위까지 보려면 PC에서 csv로 내보내세요.
-        </p>
-      )}
+      <p className="text-sm text-ink-3">
+        {formatDuration(replies.capMs)} 안에 온 다른 사람의 메시지를 답장으로 셉니다.
+        {coarse && " 이 파일에는 초가 없어 1분보다 짧은 답장은 구분되지 않습니다. macOS에서 csv로 내보내면 초 단위로 분석합니다."}
+      </p>
+      </div>
 
       <Figure
-        title="보통 얼마나 걸려 답하나"
+        title="사람별 답장 시간"
         views={[
           {
             id: leadWithMedian ? "range" : "buckets",
             label: leadWithMedian ? "중앙값" : "구성",
-            note: leadWithMedian ? MEDIAN_NOTE : BUCKET_NOTE,
+            note: leadWithMedian ? MEDIAN_NOTE : undefined,
             render: () =>
               leadWithMedian ? (
                 <RangeDots
@@ -138,7 +105,7 @@ export function Replies({ report }: { report: Report }) {
           {
             id: leadWithMedian ? "buckets" : "range",
             label: leadWithMedian ? "구성" : "중앙값",
-            note: leadWithMedian ? BUCKET_NOTE : MEDIAN_NOTE,
+            note: leadWithMedian ? undefined : MEDIAN_NOTE,
             render: () =>
               leadWithMedian ? (
                 <BucketBars
@@ -166,10 +133,9 @@ export function Replies({ report }: { report: Report }) {
           {
             id: "table",
             label: "표",
-            note: "사분위 전부와 답장 횟수입니다.",
             render: () => (
               <DataTable
-                head={["사람", "중앙값", "빠른 25%", "느린 25%", "느린 10%", "1분 내", "횟수"]}
+                head={["사람", "중앙값", "빠른 25%", "느린 25%", "느린 10%", "1분 안", "횟수"]}
               >
                 {withData.map((s) => {
                   const d = replies.perSpeaker[s.index];
@@ -196,7 +162,6 @@ export function Replies({ report }: { report: Report }) {
 
       <Figure
         title="답장 시간의 분포"
-        note="봉우리가 하나면 늘 비슷한 속도로 답한다는 뜻이고, 둘이면 폰을 보고 있을 때와 아닐 때가 갈린다는 뜻입니다. 중앙값 하나로는 이 차이가 보이지 않습니다."
         legend={legendOf(withData)}
       >
         <RidgeLine
@@ -214,12 +179,7 @@ export function Replies({ report }: { report: Report }) {
 
       {monthPeriods.length >= 3 && (
         <Figure
-          title={leadWithMedian ? "답장은 빨라졌나, 느려졌나" : "1분 안에 답한 비율의 추이"}
-          note={
-            leadWithMedian
-              ? "달마다의 중앙값입니다. 답장이 8번도 안 되는 달은 선을 끊었습니다 — 없는 관측을 이어 그리지 않기 위해서입니다."
-              : "달마다 답장의 몇 %가 1분 안에 나갔는지입니다. 이 파일은 중앙값이 늘 ‘1분 미만’이라 추이가 되지 않아, 같은 것을 비율로 봅니다."
-          }
+          title={leadWithMedian ? "월별 답장 중앙값" : "월별 1분 안에 답장"}
           legend={legendOf(withData)}
           views={[
             {
@@ -228,9 +188,11 @@ export function Replies({ report }: { report: Report }) {
               render: () => (
                 <TrendLines
                   periods={monthPeriods}
+                  ticksFor={(room) => monthTicks({ unit: "month", keys: replies.months }, room)}
                   series={trendSeries}
+                  ascending={leadWithMedian}
                   scale={leadWithMedian ? "log" : "linear"}
-                  format={(v) => (leadWithMedian ? formatDuration(v) : pct(v))}
+                  format={(v) => (leadWithMedian ? formatReplyTime(v, replies.resolutionMs) : pct(v))}
                   formatTick={(v) =>
                     leadWithMedian ? formatDuration(Math.round(v / 60_000) * 60_000 || v) : pct(v)
                   }
@@ -266,12 +228,8 @@ export function Replies({ report }: { report: Report }) {
       )}
 
       <Figure
-        title="시간대별 답장"
-        note={
-          leadWithMedian
-            ? "시각별 답장 중앙값입니다. 표본이 8건 미만인 시간대는 비워 뒀습니다."
-            : "시각별로 1분 안에 답한 비율입니다. 표본이 8건 미만인 시간대는 비워 뒀습니다."
-        }
+        title={leadWithMedian ? "시간대별 답장 중앙값" : "시간대별 1분 안에 답장"}
+        note="답장이 8번보다 적은 시간대는 비워 둡니다."
       >
         <div className="grid gap-8 sm:grid-cols-2">
           {withData.slice(0, 4).map((s) => {
@@ -280,21 +238,21 @@ export function Replies({ report }: { report: Report }) {
             const columns = Array.from({ length: 24 }, (_, h) => ({
               key: String(h),
               label: h % 6 === 0 ? `${h}` : "",
-              value: Number.isFinite(source[h]) ? (leadWithMedian ? source[h] / 1000 : source[h]) : 0,
+              value: leadWithMedian ? source[h] / 1000 : source[h],
             }));
             return (
               <div key={s.index}>
-                <p className="mb-3 flex items-center gap-2 text-[0.78rem] font-semibold">
+                <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
                   <span
                     aria-hidden="true"
-                    className="size-2.5 rounded-[2px]"
+                    className="size-2.5 rounded-[3px]"
                     style={{ background: s.color }}
                   />
                   {s.name}
                 </p>
                 <ColumnChart
                   data={columns}
-                  format={(v) => (leadWithMedian ? formatDuration(v * 1000) : pct(v))}
+                  format={(v) => (leadWithMedian ? formatReplyTime(v * 1000, replies.resolutionMs) : pct(v))}
                   labelFor={(key) => `${key}시`}
                   height={130}
                   color={s.color}

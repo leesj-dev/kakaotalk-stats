@@ -16,10 +16,11 @@ export interface PairChemistry {
 
 export interface NetworkReport {
   speakerCount: number;
-  /** row-major S×S: matrix[from * S + to] = times `to` answered `from` */
-  matrix: Uint32Array;
-  /** row-major S×S observed ÷ expected */
-  oe: Float64Array;
+  /**
+   * `from * speakerCount + to` → times `to` answered `from`, for the pairs that
+   * did. An open chat has thousands of people, and hardly any two of them meet.
+   */
+  answers: Map<number, number>;
   /** speaker → replies they sent */
   sent: Uint32Array;
   /** speaker → replies they received */
@@ -34,66 +35,75 @@ export interface NetworkReport {
  * Raw reply counts are useless in a group chat: the loudest person tops every
  * row and every column simply because they are in more adjacent pairs. What
  * carries information is how the count compares to chance, so the matrix is
- * reported as observed ÷ expected, with expected = rowTotal × colTotal ÷ grand
- * total. 1.0 is "no relationship", 2.0 is "these two answer each other twice as
+ * read as observed ÷ expected. The messages of `from` are shared out among
+ * everybody else by how much each of them replies overall; leaving `from` in
+ * would expect answers to oneself and push every real pair above 1. 1.0 is "no relationship", 2.0 is "these two answer each other twice as
  * often as their volumes alone would predict".
  */
 export function analyzeNetwork(events: ReplyEvents, speakerCount: number): NetworkReport {
   const S = speakerCount;
-  const matrix = new Uint32Array(S * S);
-  const gaps: number[][] = Array.from({ length: S * S }, () => []);
+  const answers = new Map<number, number>();
+  const sent = new Uint32Array(S);
+  const received = new Uint32Array(S);
+  /** `lower index * S + higher index` → every gap between the two, either way */
+  const gaps = new Map<number, number[]>();
 
   for (let i = 0; i < events.n; i++) {
     const from = events.target[i];
     const to = events.responder[i];
-    matrix[from * S + to]++;
-    gaps[from * S + to].push(events.gapMs[i]);
+    const key = from * S + to;
+    answers.set(key, (answers.get(key) ?? 0) + 1);
+    received[from]++;
+    sent[to]++;
+    const pair = Math.min(from, to) * S + Math.max(from, to);
+    const list = gaps.get(pair);
+    if (list === undefined) gaps.set(pair, [events.gapMs[i]]);
+    else list.push(events.gapMs[i]);
   }
 
-  const rowSum = new Uint32Array(S);
-  const colSum = new Uint32Array(S);
-  let total = 0;
-  for (let a = 0; a < S; a++) {
-    for (let b = 0; b < S; b++) {
-      const v = matrix[a * S + b];
-      rowSum[a] += v;
-      colSum[b] += v;
-      total += v;
-    }
+  const network: NetworkReport = { speakerCount: S, answers, sent, received, pairs: [], total: events.n };
+  for (const pair of [...gaps.keys()].sort((x, y) => x - y)) {
+    const a = Math.floor(pair / S);
+    const b = pair % S;
+    if (a === b) continue;
+    const ab = answersOf(network, a, b);
+    const ba = answersOf(network, b, a);
+    const chance = expectedOf(network, a, b) + expectedOf(network, b, a);
+    network.pairs.push({
+      a,
+      b,
+      mutual: ab + ba,
+      oe: chance === 0 ? Number.NaN : (ab + ba) / chance,
+      medianMs: medianSorted(gaps.get(pair)!.sort((x, y) => x - y)),
+      reciprocity: Math.min(ab, ba) / Math.max(ab, ba),
+    });
   }
+  network.pairs.sort((x, y) => (y.oe || 0) - (x.oe || 0));
+  return network;
+}
 
-  const oe = new Float64Array(S * S).fill(Number.NaN);
-  for (let a = 0; a < S; a++) {
-    for (let b = 0; b < S; b++) {
-      if (a === b || total === 0) continue;
-      const expected = (rowSum[a] * colSum[b]) / total;
-      oe[a * S + b] = expected === 0 ? Number.NaN : matrix[a * S + b] / expected;
-    }
-  }
+/** Times `to` answered `from`. */
+export function answersOf(network: NetworkReport, from: number, to: number): number {
+  return network.answers.get(from * network.speakerCount + to) ?? 0;
+}
 
-  const pairs: PairChemistry[] = [];
-  for (let a = 0; a < S; a++) {
-    for (let b = a + 1; b < S; b++) {
-      const ab = matrix[a * S + b];
-      const ba = matrix[b * S + a];
-      const mutual = ab + ba;
-      if (mutual === 0) continue;
+/**
+ * How often `to` would answer `from` by chance. Not fitted to both margins at
+ * once: with an empty diagonal, three people's margins fix every pair, and each
+ * would come out at exactly 1.
+ */
+function expectedOf({ sent, received, total }: NetworkReport, from: number, to: number): number {
+  const others = total - sent[from];
+  return others === 0 ? 0 : (received[from] * sent[to]) / others;
+}
 
-      const expected =
-        total === 0 ? 0 : (rowSum[a] * colSum[b] + rowSum[b] * colSum[a]) / total;
-      const both = gaps[a * S + b].concat(gaps[b * S + a]).sort((x, y) => x - y);
+/** Observed ÷ expected for `to` answering `from`; NaN where there is nothing to expect. */
+export function ratioOf(network: NetworkReport, from: number, to: number): number {
+  const chance = from === to ? 0 : expectedOf(network, from, to);
+  return chance === 0 ? Number.NaN : answersOf(network, from, to) / chance;
+}
 
-      pairs.push({
-        a,
-        b,
-        mutual,
-        oe: expected === 0 ? Number.NaN : mutual / expected,
-        medianMs: both.length === 0 ? Number.NaN : medianSorted(both),
-        reciprocity: Math.min(ab, ba) / Math.max(ab, ba),
-      });
-    }
-  }
-  pairs.sort((x, y) => (y.oe || 0) - (x.oe || 0));
-
-  return { speakerCount: S, matrix, oe, sent: colSum, received: rowSum, pairs, total };
+/** A pair that met three times can score anything; fewer replies than this and it is not ranked. */
+export function pairFloor(network: NetworkReport): number {
+  return Math.max(10, network.total * 0.01);
 }

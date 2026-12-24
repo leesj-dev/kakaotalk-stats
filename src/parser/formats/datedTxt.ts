@@ -1,8 +1,10 @@
 import type { ParseResult, RawMessage, SourceFormat } from "../types";
 import {
+  BARE_DAY,
   DAY_SEPARATOR,
   ROOM_TITLE,
   SAVED_AT,
+  SP,
   hour24,
   localTs,
   parseSavedAt,
@@ -14,13 +16,18 @@ import {
 /**
  * Android and iOS exports differ only in how they spell the date, so both run
  * through this scanner. Capture groups must be
- * `(year)(month)(day)(오전|오후)(hour)(minute)(rest)`.
+ * `(year)(month)(day)(오전|오후)?(hour)(minute)([,:])(rest)`. A colon after the
+ * time means the app is talking: `2026. 5. 1. 오후 8:00: 윤아님이 들어왔습니다.`
  */
-export const ANDROID_ANCHOR =
-  /^(\d{4})년 (\d{1,2})월 (\d{1,2})일 (오전|오후) (\d{1,2}):(\d{2}), (.*)$/;
+export const ANDROID_ANCHOR = new RegExp(
+  `^(\\d{4})년${SP}(\\d{1,2})월${SP}(\\d{1,2})일${SP}(?:(오전|오후)${SP})?(\\d{1,2}):(\\d{2})([,:]) (.*)$`,
+);
 
-export const IOS_ANCHOR =
-  /^(\d{4})\. (\d{1,2})\. (\d{1,2})\. (오전|오후) (\d{1,2}):(\d{1,2}), (.*)$/;
+export const IOS_ANCHOR = new RegExp(
+  `^(\\d{4})\\.${SP}(\\d{1,2})\\.${SP}(\\d{1,2})\\.${SP}(?:(오전|오후)${SP})?(\\d{1,2}):(\\d{1,2})([,:]) (.*)$`,
+);
+
+const isDaySeparator = (line: string) => DAY_SEPARATOR.test(line) || BARE_DAY.test(line);
 
 /**
  * v1 welded continuation lines on by running a global negative-lookahead regex
@@ -56,8 +63,8 @@ export function parseDatedTxt(
     if (m !== null) {
       flush();
       openTs = localTs(+m[1], +m[2], +m[3], hour24(m[4], +m[5]), +m[6]);
-      const rest = m[7];
-      const split = splitAuthor(rest);
+      const rest = m[8];
+      const split = m[7] === ":" ? null : splitAuthor(rest);
       if (split === null) {
         // A dated line with no author is a system notice. v1 crashed here.
         openSpeaker = null;
@@ -88,7 +95,7 @@ export function parseDatedTxt(
 
     // Nothing open yet: we are still in the header block.
     if (line === "") continue;
-    if (DAY_SEPARATOR.test(line)) continue;
+    if (isDaySeparator(line)) continue;
     if (i === 0) continue; // room title, read separately below
     skippedLines++;
   }
@@ -100,7 +107,7 @@ export function parseDatedTxt(
     if (msg.text.indexOf("\n") < 0) continue;
     const kept: string[] = [];
     for (const part of msg.text.split("\n")) {
-      if (DAY_SEPARATOR.test(part)) continue;
+      if (isDaySeparator(part)) continue;
       kept.push(part);
     }
     while (kept.length > 1 && kept[kept.length - 1] === "") kept.pop();

@@ -68,7 +68,7 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
             <text
               x={xOf(tick.ms)}
               y={height - 6}
-              fontSize={9.5}
+              fontSize={12}
               fill="var(--c-ink-3)"
               textAnchor="middle"
             >
@@ -101,7 +101,7 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
                         { label: "빠른 편 25%", value: formatReplyTime(d.p25, resolutionMs) },
                         { label: "느린 편 25%", value: formatReplyTime(d.p75, resolutionMs) },
                         { label: "가장 느린 10%", value: formatReplyTime(d.p90, resolutionMs) },
-                        { label: "답장 수", value: `${d.count.toLocaleString("ko-KR")}건` },
+                        { label: "답장 수", value: `${d.count.toLocaleString("ko-KR")}번` },
                       ]}
                     />,
                   );
@@ -112,7 +112,7 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
               <text
                 x={0}
                 y={y}
-                fontSize={11.5}
+                fontSize={13}
                 fill="var(--c-ink)"
                 dominantBaseline="middle"
                 className="pointer-events-none"
@@ -166,7 +166,7 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
                 <text
                   x={labelW + trackW + padRight - 4}
                   y={y}
-                  fontSize={10.5}
+                  fontSize={12}
                   fill="var(--c-ink-2)"
                   dominantBaseline="middle"
                   textAnchor="end"

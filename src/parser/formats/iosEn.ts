@@ -4,7 +4,8 @@ import {
   DAY_SEPARATOR_EN,
   SAVED_AT_EN,
   SP,
-  hour24En,
+  dateLeading,
+  hour24,
   localTs,
   monthFromEnglish,
   parseSavedAt,
@@ -13,15 +14,17 @@ import {
 } from "./common";
 
 /**
- * `Aug 2, 2022 at 10:49 PM, 안진형 : Hello`
- * `Aug 2, 2022 at 10:49 PM: 안진형 invited 윤현승 and 이승준 .`
+ * `Aug 2, 2022 at 10:49 PM, 가온 : Hello`
+ * `Aug 2, 2022 at 10:49 PM: 가온 invited 나린 and 다솜 .`
+ *
+ * `October 1, 2026, 8:30 AM, Alex : Good morning` (Android)
  *
  * The separator after the meridiem is the tell: a comma introduces an author,
  * a colon means the app is talking. The space before AM/PM is U+202F — see
- * `SP` in common.ts.
+ * `SP` in common.ts. A phone on the 24-hour clock writes no meridiem at all.
  */
 export const IOS_EN_ANCHOR = new RegExp(
-  `^([A-Za-z]{3,9})\\.? (\\d{1,2}), (\\d{4}) at (\\d{1,2}):(\\d{2})${SP}(AM|PM)([,:]) (.*)$`,
+  `^([A-Za-z]{3,9})\\.? (\\d{1,2}), (\\d{4})(?: at|,) (\\d{1,2}):(\\d{2})(?:${SP}(AM|PM))?([,:]) (.*)$`,
 );
 
 export function parseIosEn(text: string): ParseResult {
@@ -50,7 +53,7 @@ export function parseIosEn(text: string): ParseResult {
       const month = monthFromEnglish(m[1]);
       if (month > 0) {
         flush();
-        openTs = localTs(+m[3], month, +m[2], hour24En(m[6], +m[4]), +m[5]);
+        openTs = localTs(+m[3], month, +m[2], hour24(m[6], +m[4]), +m[5]);
         lastTs = openTs;
 
         if (m[7] === ":") {
@@ -79,8 +82,11 @@ export function parseIosEn(text: string): ParseResult {
       continue;
     }
 
-    if (DAY_SEPARATOR_EN.test(line)) {
+    const day = DAY_SEPARATOR_EN.exec(line);
+    if (day !== null) {
       flush();
+      // A headerless line right after this belongs to the new day.
+      lastTs = Math.max(lastTs, localTs(+day[3], monthFromEnglish(day[1]), +day[2], 0, 0));
       continue;
     }
 
@@ -101,6 +107,8 @@ export function parseIosEn(text: string): ParseResult {
     skippedLines++;
   }
   flush();
+
+  dateLeading(messages);
 
   return {
     format: "ios-en",

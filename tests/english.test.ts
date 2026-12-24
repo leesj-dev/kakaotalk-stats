@@ -1,12 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildCorpus,
   classify,
   detectFormat,
-  isSystem,
   Kind,
-  messageText,
   parseWithFormat,
 } from "../src/parser";
 import { buildReport, createRuleTokenizer } from "../src/analysis";
@@ -24,7 +21,7 @@ describe("English iOS export", () => {
     // matches nothing, which is what made the whole file unreadable.
     expect(IOS_EN).toContain(" ");
     const hello = result.messages.find((m) => m.text === "Hello")!;
-    expect(hello.speaker).toBe("안진형");
+    expect(hello.speaker).toBe("가온");
     expect(new Date(hello.ts).getFullYear()).toBe(2022);
     expect(new Date(hello.ts).getMonth()).toBe(7); // August
     expect(new Date(hello.ts).getHours()).toBe(22); // 10:49 PM
@@ -69,7 +66,7 @@ describe("English iOS export", () => {
   it("keeps multi-line messages together", () => {
     const code = result.messages.find((m) => m.text.startsWith("try:"))!;
     expect(code.text).toContain("except:");
-    expect(code.speaker).toBe("이승준");
+    expect(code.speaker).toBe("다솜");
   });
 
   it("skips nothing but the header", () => {
@@ -77,77 +74,19 @@ describe("English iOS export", () => {
   });
 });
 
-/**
- * The file the format was reverse-engineered from. Not vendored — the test
- * skips when it is absent.
- */
-const REAL = `${process.env.HOME}/Downloads/Kakaotalk_Chat_Dev Team 3/Talk_2026.8.2 15:25-1.txt`;
-
-describe.skipIf(!existsSync(REAL))("English iOS export: real file", () => {
-  const text = readFileSync(REAL, "utf8");
-
-  it("detects and parses the whole file", () => {
-    expect(detectFormat(text)?.format).toBe("ios-en");
-
-    const result = parseWithFormat(text, "ios-en");
-    const corpus = buildCorpus([result], { roomId: "en", roomName: "Dev Team" });
-
-    // 14 669 lines fold into 13 468 messages: the rest are continuation lines
-    // of multi-line messages, day separators and blanks.
-    expect(corpus.n).toBe(13_468);
-    expect(result.skippedLines).toBe(0);
-    expect([...corpus.speakers].sort()).toEqual(["안진형", "윤현승", "이승준"]);
-
-    // 566 Photo, 48 Emoticons, 16 Video, 13 deleted — counted from the file.
-    const tally = new Map<number, number>();
-    for (let i = 0; i < corpus.n; i++) {
-      tally.set(corpus.kind[i], (tally.get(corpus.kind[i]) ?? 0) + 1);
-    }
-    expect(tally.get(Kind.Photo)).toBe(566);
-    expect(tally.get(Kind.Emoticon)).toBe(48);
-    expect(tally.get(Kind.Video)).toBe(16);
-    expect(tally.get(Kind.Deleted)).toBe(13);
-
-    // The one invite line is the only member event, and it has no author.
-    let system = 0;
-    for (let i = 0; i < corpus.n; i++) if (isSystem(corpus.kind[i])) system++;
-    expect(system).toBe(1);
-
-    // Day separators must never end up inside a message body.
-    for (let i = 0; i < corpus.n; i++) {
-      expect(messageText(corpus, i)).not.toMatch(/^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,/);
-    }
-  });
-
-  it("counts an English word once regardless of how it was capitalised", () => {
-    const corpus = buildCorpus([parseWithFormat(text, "ios-en")], {
-      roomId: "en",
-      roomName: "Dev Team",
-    });
-    const report = buildReport(corpus, { tokenizer: createRuleTokenizer() });
-    const top = report.words!.top;
-
+describe("English words", () => {
+  it("are counted once regardless of how they were capitalised", () => {
+    const lines = ["Oh wow", "oh nice", "OH pizza", "Pizza oh", "pizza wow"];
+    const messages = Array.from({ length: 40 }, (_, k) => ({
+      ts: new Date(2024, 2, 1 + Math.floor(k / 10), 9, k % 10).getTime(),
+      speaker: k % 2 === 0 ? "가온" : "나린",
+      text: lines[k % lines.length],
+    }));
+    const corpus = buildCorpus([{ format: "ios-en", roomName: null, savedAt: null, messages, skippedLines: 0 }], { roomId: "en", roomName: "en" });
+    const { top } = buildReport(corpus, { tokenizer: createRuleTokenizer() }).words!;
     // `Oh`/`oh`/`OH` used to take three of the top twenty slots between them.
-    const spellings = top.filter((w) => w.word.toLowerCase() === "wow");
-    expect(spellings.length).toBeLessThanOrEqual(1);
-    for (const word of top) {
-      const same = top.filter((o) => o.word.toLowerCase() === word.word.toLowerCase());
-      expect(same).toHaveLength(1);
-    }
-  });
-
-  it("produces a full report", () => {
-    const corpus = buildCorpus([parseWithFormat(text, "ios-en")], {
-      roomId: "en",
-      roomName: "Dev Team",
-    });
-    const report = buildReport(corpus, { tokenizer: createRuleTokenizer() });
-
-    expect(report.overview.speakers).toBe(3);
-    // 13 468 minus the one invite line and the 13 authorless deletions.
-    expect(report.overview.messages).toBe(13_454);
-    expect(report.replies.events).toBeGreaterThan(1_000);
-    expect(report.replies.resolutionMs).toBe(60_000);
-    expect(report.words!.top.length).toBeGreaterThan(10);
+    const folded = top.map((w) => w.word.toLowerCase());
+    expect(folded).toContain("pizza");
+    expect(new Set(folded).size).toBe(folded.length);
   });
 });

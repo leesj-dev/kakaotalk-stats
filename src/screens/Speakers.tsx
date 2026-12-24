@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { formatDay } from "../analysis";
 import { dayIndex } from "../analysis/dates";
 import { useSession } from "../store/session";
+import { formatSpan } from "../report/format";
 import { SpeakerToggleList } from "../components/SpeakerToggleList";
 
 /**
@@ -18,7 +18,7 @@ export function Speakers() {
   const cancel = useSession((s) => s.cancelPending);
 
   const [excluded, setExcluded] = useState<Set<number>>(
-    () => new Set(pending?.speakers.filter((s) => s.looksLikeBot).map((s) => s.index) ?? []),
+    () => new Set(pending?.excluded),
   );
   // Only txt exports carry a room title. An English one names itself after the
   // date it was saved, so the reader supplies the heading here instead.
@@ -37,64 +37,55 @@ export function Speakers() {
 
   if (pending === null) return null;
 
-  const suggested = pending.speakers.filter((s) => s.looksLikeBot);
+  const { update } = pending;
+  const newcomers = update === null ? 0 : pending.speakers.filter((s) => s.index >= update.knownSpeakers).length;
 
   return (
-    <div className="mx-auto max-w-[52rem] px-5 pb-24 sm:px-8">
-      <header className="py-12 sm:py-16">
-        <p className="kicker">
-          {pending.formatLabel} 내보내기 · {pending.totalMessages.toLocaleString("ko-KR")}건
+    <div className="mx-auto max-w-[44rem] px-4 pb-24 pt-10 sm:px-8 sm:pt-14">
+      <label className="block">
+        <span className="text-sm font-semibold text-ink-3">대화방 이름</span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="대화방 이름"
+          className="mt-2 min-h-14 w-full rounded-2xl bg-paper-deep px-5 text-xl font-extrabold placeholder:font-normal placeholder:text-ink-3"
+        />
+      </label>
+      <p className="mt-3 text-[0.9375rem] text-ink-3">
+        {formatSpan(dayIndex(pending.firstTs), dayIndex(pending.lastTs))}, {pending.formatLabel}
+      </p>
+      {update !== null && (
+        <p role="status" className="tnum mt-3 rounded-2xl bg-paper-deep px-5 py-4 text-[0.9375rem]">
+          {update.replaced > 0 && (
+            <span className="block">저장된 메시지 {update.replaced.toLocaleString("ko-KR")}개를 이 파일에서 다시 읽은 내용으로 바꿉니다.</span>
+          )}
+          {update.added === 0
+            ? update.replaced === 0 && "새 메시지가 없습니다. 이미 저장된 대화와 같은 내용입니다."
+            : `새 메시지 ${update.added.toLocaleString("ko-KR")}개를 추가합니다.${newcomers > 0 ? ` 새로운 이름이 ${newcomers}개 있습니다.` : ""}`}
+          {update.overlap === 0 && (
+            <span className="mt-1 block text-danger">저장된 대화와 겹치는 메시지가 없습니다. 같은 대화방의 파일인지 확인해 주세요.</span>
+          )}
         </p>
-        <label className="mt-5 block">
-          <span className="sr-only">채팅방 이름</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="채팅방 이름"
-            aria-label="채팅방 이름"
-            className="display w-full border-b border-transparent bg-transparent pb-1 text-[clamp(2rem,6vw,3.4rem)] text-ink outline-none transition-colors placeholder:text-rule-strong hover:border-rule focus:border-ink"
-          />
-        </label>
-        <p className="mt-4 text-[0.85rem] text-ink-3">
-          {formatDay(dayIndex(pending.firstTs))} – {formatDay(dayIndex(pending.lastTs))}
-        </p>
-        <p className="mt-6 max-w-[46ch] text-[0.92rem] leading-[1.85] text-ink-2">
-          분석에 넣을 사람을 골라주세요. 봇이나 공지 계정을 빼면 단어·답장·관계 통계가 훨씬
-          정확해집니다.
-        </p>
-        {suggested.length > 0 && (
-          <p className="mt-3 max-w-[46ch] text-[0.8rem] leading-relaxed text-accent">
-            이름만 보고 {suggested.map((s) => `‘${s.name}’`).join(", ")}
-            을(를) 봇으로 짐작해 미리 빼 뒀습니다. 사람이라면 다시 켜주세요.
-          </p>
-        )}
-      </header>
+      )}
 
-      <SpeakerToggleList
-        speakers={pending.speakers}
-        excluded={excluded}
-        onChange={setExcluded}
-      />
+      <h1 className="display mb-4 mt-11 text-2xl">분석할 사람</h1>
+      <SpeakerToggleList speakers={pending.speakers} excluded={excluded} onChange={setExcluded} />
 
-      <div className="sticky bottom-0 mt-10 flex flex-wrap items-center gap-4 border-t border-rule bg-paper/90 py-5 backdrop-blur-md">
+      <div className="sticky bottom-0 mt-8 flex flex-wrap items-center gap-2.5 bg-paper py-4">
         <button
           type="button"
           onClick={() => void confirm([...excluded].sort((a, b) => a - b), name)}
           disabled={kept.length === 0}
-          className="rounded-sm border border-ink bg-ink px-5 py-2.5 text-[0.85rem] font-medium text-paper transition-opacity hover:opacity-85 disabled:opacity-40"
+          className="btn btn-now min-h-13 px-7 text-[1.0625rem]"
         >
-          {kept.length}명으로 분석하기
+          {kept.length}명 분석
         </button>
-        <button
-          type="button"
-          onClick={cancel}
-          className="text-[0.8rem] text-ink-3 underline decoration-rule-strong underline-offset-4 hover:text-ink"
-        >
+        <button type="button" onClick={cancel} className="btn min-h-13 px-6 text-[1.0625rem]">
           취소
         </button>
-        <p className="ml-auto text-[0.78rem] tabular-nums text-ink-3">
-          {keptMessages.toLocaleString("ko-KR")}건 분석
-          {excludedMessages > 0 && ` · ${excludedMessages.toLocaleString("ko-KR")}건 제외`}
+        <p className="tnum ml-auto text-sm text-ink-3">
+          메시지 {keptMessages.toLocaleString("ko-KR")}개
+          {excludedMessages > 0 && `, 제외 ${excludedMessages.toLocaleString("ko-KR")}개`}
         </p>
       </div>
     </div>

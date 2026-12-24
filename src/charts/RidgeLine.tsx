@@ -26,7 +26,8 @@ export function RidgeLine({
   const labelW = 92;
   const padRight = 10;
   const trackW = Math.max(60, width - labelW - padRight);
-  const rowH = 40;
+  // A ridge stays inside its own row, so no one is drawn over anyone else.
+  const rowH = 62;
   const ridgeH = 52;
   const height = data.length * rowH + 26;
 
@@ -45,7 +46,7 @@ export function RidgeLine({
         aria-label="사람별 답장 시간 분포"
         className="block"
       >
-        <text x={labelW} y={height - 6} fontSize={9.5} fill="var(--c-ink-3)" textAnchor="start">
+        <text x={labelW} y={height - 6} fontSize={12} fill="var(--c-ink-3)" textAnchor="start">
           즉시
         </text>
         {ticks.map((ms) => (
@@ -61,7 +62,7 @@ export function RidgeLine({
             <text
               x={xOfMs(ms)}
               y={height - 6}
-              fontSize={9.5}
+              fontSize={12}
               fill="var(--c-ink-3)"
               textAnchor="middle"
             >
@@ -70,9 +71,7 @@ export function RidgeLine({
           </g>
         ))}
 
-        {/* Drawn bottom-up so an upper ridge overlaps the one below it. */}
-        {[...data].reverse().map((d, reversed) => {
-          const i = data.length - 1 - reversed;
+        {data.map((d, i) => {
           const base = i * rowH + rowH - 4;
           const points: string[] = [];
           for (let b = 0; b < DIST_BINS; b++) {
@@ -91,7 +90,7 @@ export function RidgeLine({
               <text
                 x={0}
                 y={base - 6}
-                fontSize={11.5}
+                fontSize={13}
                 fill="var(--c-ink)"
                 className="pointer-events-none"
               >

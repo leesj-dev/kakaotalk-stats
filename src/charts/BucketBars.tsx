@@ -41,9 +41,9 @@ export function BucketBars({
       <ul className="space-y-3">
         {data.map((d) => (
           <li key={d.key} className="grid items-center gap-3" style={{ gridTemplateColumns: "minmax(4rem,6rem) 1fr auto" }}>
-            <span className="truncate text-[0.82rem] font-medium">{d.label}</span>
+            <span className="truncate text-sm font-medium">{d.label}</span>
 
-            <span className="flex h-4 gap-px overflow-hidden rounded-[3px]">
+            <span className="flex h-6 gap-px overflow-hidden rounded-md">
               {[...d.values].map((share, i) =>
                 share <= 0 ? null : (
                   <span
@@ -72,7 +72,7 @@ export function BucketBars({
               )}
             </span>
 
-            <span className="tabular-nums text-[0.78rem] text-ink-2">
+            <span className="tabular-nums text-sm text-ink-2">
               {(d.values[0] * 100).toFixed(0)}%
             </span>
           </li>
@@ -81,16 +81,16 @@ export function BucketBars({
 
       <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {buckets.map((label, i) => (
-          <li key={label} className="flex items-center gap-1.5 text-[0.72rem] text-ink-2">
+          <li key={label} className="flex items-center gap-1.5 text-[0.8125rem] text-ink-2">
             <span
               aria-hidden="true"
-              className="size-2.5 rounded-[1px]"
+              className="size-2.5 rounded-[3px]"
               style={{ background: colorOf(i) }}
             />
             {label}
           </li>
         ))}
-        <li className="text-[0.7rem] text-ink-3">· 오른쪽 숫자는 1분 미만 비율</li>
+        <li className="text-[0.8125rem] text-ink-3">오른쪽 숫자: 1분 미만</li>
       </ul>
 
       <Tooltip tip={tip} width={width} />
