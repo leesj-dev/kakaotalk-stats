@@ -30,9 +30,11 @@ export const IOS_EN_ANCHOR = new RegExp(
   `^([A-Za-z]{3,9})\\.? (\\d{1,2}), (\\d{4})(?: at|,) (\\d{1,2}):(\\d{2})(?:${SP}(AM|PM))?([,:]) (.*)$`,
 );
 
+const timeOf = (m: RegExpExecArray) => localTs(+m[3], monthFromEnglish(m[1]), +m[2], hour24(m[6], +m[4]), +m[5]);
+
 export function parseIosEn(text: string): ParseResult {
   const lines = splitLines(text);
-  const pasted = pastedLines(text, lines, IOS_EN_ANCHOR);
+  const pasted = pastedLines(text, lines, IOS_EN_ANCHOR, { timeOf, bodyOf: (m) => splitAuthor(m[8])?.text ?? "" });
   const messages: RawMessage[] = [];
   let skippedLines = 0;
   let savedAt: number | null = null;
@@ -57,7 +59,7 @@ export function parseIosEn(text: string): ParseResult {
       const month = monthFromEnglish(m[1]);
       if (month > 0) {
         flush();
-        openTs = localTs(+m[3], month, +m[2], hour24(m[6], +m[4]), +m[5]);
+        openTs = timeOf(m);
         lastTs = openTs;
 
         if (m[7] === ":") {

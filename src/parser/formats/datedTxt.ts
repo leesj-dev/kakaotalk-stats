@@ -31,6 +31,8 @@ export const IOS_ANCHOR = new RegExp(
   `^(\\d{4})\\.${SP}(\\d{1,2})\\.${SP}(\\d{1,2})\\.${SP}(?:(오전|오후)${SP})?(\\d{1,2}):(\\d{1,2})([,:]) (.*)$`,
 );
 
+const timeOf = (m: RegExpExecArray) => localTs(+m[1], +m[2], +m[3], hour24(m[4], +m[5]), +m[6]);
+
 const isDaySeparator = (line: string) => DAY_SEPARATOR.test(line) || BARE_DAY.test(line);
 
 /**
@@ -45,7 +47,7 @@ export function parseDatedTxt(
   format: SourceFormat,
 ): ParseResult {
   const lines = splitLines(text);
-  const pasted = pastedLines(text, lines, anchor);
+  const pasted = pastedLines(text, lines, anchor, { timeOf, bodyOf: (m) => splitAuthor(m[8])?.text ?? "" });
   const messages: RawMessage[] = [];
   let skippedLines = 0;
   let savedAt: number | null = null;
@@ -68,7 +70,7 @@ export function parseDatedTxt(
     const m = pasted.has(i) ? null : anchor.exec(line);
     if (m !== null) {
       flush();
-      openTs = localTs(+m[1], +m[2], +m[3], hour24(m[4], +m[5]), +m[6]);
+      openTs = timeOf(m);
       lastTs = openTs;
       const rest = m[8];
       const split = m[7] === ":" ? null : splitAuthor(rest);

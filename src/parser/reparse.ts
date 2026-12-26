@@ -9,7 +9,7 @@ import { SOURCE_RESOLUTION_MS, type Corpus, type ParseResult, type SourceFormat 
  * the rest are marked in the list. What *kind* a message is does not count,
  * because that is worked out again on every load.
  */
-export const PARSER_SCHEMA = 3;
+export const PARSER_SCHEMA = 4;
 
 export interface OriginalFile {
   buffer: ArrayBuffer;

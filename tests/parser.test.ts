@@ -445,6 +445,27 @@ describe("one chat exported from every platform", () => {
     expect(parseWithFormat(lines.join("\n"), "ios-en").messages).toHaveLength(201);
   });
 
+  it("keeps a paste whole when it has line ends of its own", () => {
+    const now = (text: string) => `May 8, 2025 at 8:32${NN}PM, 가온 : ${text}`;
+    const old = (day: number, name: string) => `Jul ${day}, 2024 at 9:13${NN}PM, ${name} : 옛날 ${day}`;
+    // The paste opens the message, and only CRLFs follow.
+    const messages = parseWithFormat(crlf(now("앞"), now(old(1, "나린")), old(2, "다솜"), "이어서", old(3, "나린"), now("뒤"), now("끝")), "ios-en").messages;
+    expect(messages.map((m) => m.speaker)).toEqual(["가온", "가온", "가온", "가온"]);
+    expect(messages[1].text.split("\n")).toHaveLength(4);
+
+    const ko = (when: string, text: string) => `${when}, 가온 : ${text}`;
+    const [today, then] = ["2025. 5. 8. 오후 8:32", "2024. 7. 1. 오후 9:13"];
+    expect(parseWithFormat(crlf(ko(today, ko(then, "하나")), ko(then, "둘"), ko(today, "뒤")), "ios").messages).toHaveLength(2);
+  });
+
+  it("still reads an older file put after a newer one", () => {
+    const at = (year: number, text: string) => `Mar 25, ${year} at 9:49${NN}PM, 가온 : ${text}`;
+    expect(parseWithFormat(crlf(at(2025, "새것"), at(2024, "옛것"), at(2024, "옛것 2"), at(2025, "또")), "ios-en").messages).toHaveLength(4);
+    // Even right after a paste, when it has a header.
+    const header = `Date Saved : Mar 26, 2024 at 9:49${NN}PM`;
+    expect(parseWithFormat(crlf(at(2025, at(2023, "인용")), header, at(2024, "옛것")), "ios-en").messages).toHaveLength(2);
+  });
+
   it("leaves a time somebody typed in their message", () => {
     const text = crlf(`March 25, 2024 at 9:49${NN}PM, 가온 : 회의는`, `March 29, 2024 at 4:47${NN}PM`, "입니다");
     expect(parseWithFormat(text, "ios-en").messages[0].text.split("\n")).toHaveLength(3);

@@ -64,22 +64,58 @@ export function dayOpening(line: string, next: string | undefined): number | nul
  * message. Exports end a message with CRLF and break a line inside it with LF.
  * A file saved again elsewhere may have lost the difference, so a few stray LFs
  * among CRLFs are the only ones trusted.
+ *
+ * Text pasted from an export can hold CRLFs of its own. So once a paste has shown
+ * itself, by an LF or by a message that opens with another's header, whatever is
+ * older than the message it is in belongs to it too. `timeOf` reads a line's time,
+ * and `bodyOf` what was said; without them only the LFs count.
  */
-export function pastedLines(text: string, lines: readonly string[], anchor: RegExp): ReadonlySet<number> {
-  const pasted = new Set<number>();
-  if (!text.includes("\r\n")) return pasted;
-  let anchors = 0;
-  let end = -1;
-  let soft = false;
-  for (let i = 0; i < lines.length; i++) {
-    if (anchor.test(lines[i])) {
-      anchors++;
-      if (soft) pasted.add(i);
+export function pastedLines(
+  text: string,
+  lines: readonly string[],
+  anchor: RegExp,
+  read?: { timeOf: (m: RegExpExecArray) => number; bodyOf: (m: RegExpExecArray) => string },
+): ReadonlySet<number> {
+  const soft = new Set<number>();
+  if (text.includes("\r\n")) {
+    let anchors = 0;
+    let end = -1;
+    let afterLf = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (anchor.test(lines[i])) {
+        anchors++;
+        if (afterLf) soft.add(i);
+      }
+      end = text.indexOf("\n", end + 1);
+      afterLf = end > 0 && text.charCodeAt(end - 1) !== 13;
     }
-    end = text.indexOf("\n", end + 1);
-    soft = end > 0 && text.charCodeAt(end - 1) !== 13;
+    if (soft.size * 100 > anchors) soft.clear();
   }
-  return pasted.size * 100 <= anchors ? pasted : new Set();
+  if (read === undefined) return soft;
+
+  const pasted = new Set(soft);
+  let host = -Infinity;
+  let pasting = false;
+  for (let i = 0; i < lines.length; i++) {
+    const m = anchor.exec(lines[i]);
+    if (m === null) {
+      // The next of several files put together may well be older.
+      if (SAVED_AT.test(lines[i]) || SAVED_AT_EN.test(lines[i])) pasting = false;
+      continue;
+    }
+    if (soft.has(i)) {
+      pasting = true;
+      continue;
+    }
+    const ts = read.timeOf(m);
+    if (pasting && ts < host) {
+      pasted.add(i);
+      continue;
+    }
+    host = ts;
+    pasting = anchor.test(read.bodyOf(m));
+  }
+  return pasted;
 }
 
 /** `--------------- 2023년 5월 29일 월요일 ---------------` */
