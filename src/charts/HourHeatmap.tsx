@@ -1,22 +1,14 @@
-import { WEEKDAY_LABELS } from "../analysis/dates";
+import { WEEKDAY_LABELS } from "../analysis";
+import { formatCount } from "../format";
 import { sequentialColor } from "./palette";
-import { useMeasure } from "./useMeasure";
 import { TipRows, Tooltip } from "./Tooltip";
+import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
-/**
- * Weekday × hour, kept as a secondary view now that weekday and hour each have
- * a chart of their own.
- *
- * Two fixes over v1: rows are indexed explicitly (v1 read them out of
- * `Object.values()`, which is Sunday-first, and labelled row 0 "월", so every
- * row showed the previous day — and shifted further whenever a weekday was
- * empty), and the scale is normalised across the whole grid rather than
- * per-speaker, so cells are comparable.
- */
+/** Weekday × hour. One scale for the whole grid, so that any two cells compare. */
 export function HourHeatmap({ grid }: { grid: Uint32Array }) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
 
   const labelW = 22;
   const cell = Math.max(9, Math.floor((width - labelW - 2) / 24));
@@ -75,14 +67,11 @@ export function HourHeatmap({ grid }: { grid: Uint32Array }) {
                 rx={3}
                 fill={value === 0 ? "var(--c-seq-0)" : sequentialColor(value / max)}
                 onMouseEnter={(e) => {
-                  const box = ref.current?.getBoundingClientRect();
-                  if (box === undefined) return;
                   show(
-                    e.clientX - box.left,
-                    e.clientY - box.top,
+                    e,
                     <TipRows
                       heading={`${label}요일 ${hour}시`}
-                      rows={[{ label: "대화", value: `${value.toLocaleString("ko-KR")}개` }]}
+                      rows={[{ label: "대화", value: `${formatCount(value)}개` }]}
                     />,
                   );
                 }}

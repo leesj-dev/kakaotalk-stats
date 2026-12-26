@@ -1,13 +1,13 @@
 /**
- * Hand-written exports covering the shapes that broke v1.
+ * Hand-written exports covering the shapes that are easy to misread.
  *
  * Every fixture contains, deliberately:
- *   - a message with ", " in it      (v1: `split(", ", 2)` truncated it)
- *   - a message with " : " in it     (v1: `split(" : ")` truncated it)
+ *   - a message with ", " in it
+ *   - a message with " : " in it
  *   - a multi-line message
- *   - a member-event system line     (v1: threw on Android/iOS, counted as speech on CSV)
- *   - media placeholders            (v1: exact-token match missed "사진 3장")
- *   - a message crossing midnight    (v1: negative reply gap clamped to 0)
+ *   - a member-event system line
+ *   - media placeholders
+ *   - a message crossing midnight
  */
 
 export const ANDROID = `테스트방 님과 카카오톡 대화

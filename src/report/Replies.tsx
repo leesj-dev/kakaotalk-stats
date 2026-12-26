@@ -1,16 +1,17 @@
 import { useMemo } from "react";
-import type { Report } from "../analysis";
-import { BUCKET_LABELS, formatDuration, formatReplyTime } from "../analysis";
+import { BUCKET_LABELS, type Report } from "../analysis";
 import { BucketBars } from "../charts/BucketBars";
 import { ColumnChart } from "../charts/ColumnChart";
-import { DataRow, DataTable, Figure } from "../charts/Figure";
+import { DataRow, DataTable } from "../charts/DataTable";
+import { Figure, type FigureView } from "../charts/Figure";
 import { RangeDots } from "../charts/RangeDots";
 import { RidgeLine } from "../charts/RidgeLine";
+import { axisPeriods, monthTicks } from "../charts/scale";
 import { TrendLines } from "../charts/TrendLines";
-import { monthTicks, periodLabel } from "./format";
-import { Empty, Section } from "./Section";
+import { formatCount, formatDuration, formatPercent, formatReplyTime } from "../format";
+import { Empty, Section, SpeakerHeading } from "./Section";
 import { StatTile, TileRow } from "./StatTile";
-import { count, fastestReplier, legendOf, pct, REPLIES_ENOUGH, useSpeakers } from "./useSpeakers";
+import { fastestReplier, legendOf, REPLIES_ENOUGH, useSpeakers } from "./useSpeakers";
 
 const MEDIAN_NOTE = "점: 중앙값, 굵은 선: 가운데 50%, 옅은 선: 느린 10%까지";
 
@@ -19,12 +20,9 @@ export function Replies({ report }: { report: Report }) {
   const { replies } = report;
   const coarse = replies.resolutionMs > 1_000;
 
-  const withData = speakers.filter((s) => replies.perSpeaker[s.index]?.count >= REPLIES_ENOUGH);
+  const withData = speakers.filter((s) => replies.bySpeaker[s.index]?.count >= REPLIES_ENOUGH);
 
-  const monthPeriods = useMemo(
-    () => replies.months.map((key, i) => ({ key, label: periodLabel({ unit: "month", keys: replies.months }, i) })),
-    [replies.months],
-  );
+  const monthPeriods = useMemo(() => axisPeriods({ unit: "month", keys: replies.months }), [replies.months]);
 
   const fastest = fastestReplier(report);
 
@@ -36,11 +34,33 @@ export function Replies({ report }: { report: Report }) {
    * A txt export records only the minute, so both timestamps in a fast exchange
    * fall in the same minute and the gap comes out as exactly zero. When most
    * replies are like that, every quantile collapses to zero and a median chart
-   * shows four identical rows — which is what "답장이 고장났다" looked like.
-   * The share of replies inside a minute stays well-defined and keeps varying,
-   * so that becomes the headline instead.
+   * shows identical rows for everybody. The share of replies inside a minute
+   * stays well-defined and keeps varying, so that becomes the headline instead.
    */
   const leadWithMedian = replies.medianResolvable;
+
+  const medians: FigureView = {
+    id: "range",
+    label: "중앙값",
+    note: MEDIAN_NOTE,
+    render: () => (
+      <RangeDots
+        data={withData.map((s) => ({ key: String(s.index), label: s.name, color: s.color, ...replies.bySpeaker[s.index] }))}
+        capMs={replies.capMs}
+        resolutionMs={replies.resolutionMs}
+      />
+    ),
+  };
+  const buckets: FigureView = {
+    id: "buckets",
+    label: "구성",
+    render: () => (
+      <BucketBars
+        buckets={BUCKET_LABELS}
+        data={withData.map((s) => ({ key: String(s.index), label: s.name, values: replies.bySpeaker[s.index].buckets }))}
+      />
+    ),
+  };
 
   const trendSeries = withData.map((s) => ({
     key: String(s.index),
@@ -54,82 +74,27 @@ export function Replies({ report }: { report: Report }) {
   return (
     <Section>
       <div className="space-y-5">
-      <TileRow>
-        <StatTile label="답장" value={`${count(replies.events)}번`} />
-        <StatTile label="중앙값" value={formatReplyTime(replies.overallMedian, replies.resolutionMs)} />
-        <StatTile label="1분 안에 답장" value={pct(replies.overallWithin1min)} />
-        <StatTile
-          label="가장 빠른 사람"
-          value={fastest === null ? "없음" : report.speakers[fastest]}
-          note={fastest === null ? undefined : `1분 안에 ${pct(replies.perSpeaker[fastest].within1min)}`}
-        />
-      </TileRow>
+        <TileRow>
+          <StatTile label="답장" value={`${formatCount(replies.events)}번`} />
+          <StatTile label="중앙값" value={formatReplyTime(replies.overallMedian, replies.resolutionMs)} />
+          <StatTile label="1분 안에 답장" value={formatPercent(replies.overallWithin1min)} />
+          <StatTile
+            label="가장 빠른 사람"
+            value={fastest === null ? "없음" : report.speakers[fastest]}
+            note={fastest === null ? undefined : `1분 안에 ${formatPercent(replies.bySpeaker[fastest].within1min)}`}
+          />
+        </TileRow>
 
-      <p className="text-sm text-ink-3">
-        {formatDuration(replies.capMs)} 안에 온 다른 사람의 메시지를 답장으로 셉니다.
-        {coarse && " 이 파일에는 초가 없어 1분보다 짧은 답장은 구분되지 않습니다. macOS에서 csv로 내보내면 초 단위로 분석합니다."}
-      </p>
+        <p className="text-sm text-ink-3">
+          {formatDuration(replies.capMs)} 안에 온 다른 사람의 메시지를 답장으로 셉니다.
+          {coarse && " 이 파일에는 초가 없어 1분보다 짧은 답장은 구분되지 않습니다. macOS에서 csv로 내보내면 초 단위로 분석합니다."}
+        </p>
       </div>
 
       <Figure
         title="사람별 답장 시간"
         views={[
-          {
-            id: leadWithMedian ? "range" : "buckets",
-            label: leadWithMedian ? "중앙값" : "구성",
-            note: leadWithMedian ? MEDIAN_NOTE : undefined,
-            render: () =>
-              leadWithMedian ? (
-                <RangeDots
-                  data={withData.map((s) => ({
-                    key: String(s.index),
-                    label: s.name,
-                    color: s.color,
-                    ...replies.perSpeaker[s.index],
-                  }))}
-                  capMs={replies.capMs}
-                  resolutionMs={replies.resolutionMs}
-                />
-              ) : (
-                <BucketBars
-                  buckets={BUCKET_LABELS}
-                  data={withData.map((s) => ({
-                    key: String(s.index),
-                    label: s.name,
-                    values: replies.perSpeaker[s.index].buckets,
-                    count: replies.perSpeaker[s.index].count,
-                  }))}
-                />
-              ),
-          },
-          {
-            id: leadWithMedian ? "buckets" : "range",
-            label: leadWithMedian ? "구성" : "중앙값",
-            note: leadWithMedian ? undefined : MEDIAN_NOTE,
-            render: () =>
-              leadWithMedian ? (
-                <BucketBars
-                  buckets={BUCKET_LABELS}
-                  data={withData.map((s) => ({
-                    key: String(s.index),
-                    label: s.name,
-                    values: replies.perSpeaker[s.index].buckets,
-                    count: replies.perSpeaker[s.index].count,
-                  }))}
-                />
-              ) : (
-                <RangeDots
-                  data={withData.map((s) => ({
-                    key: String(s.index),
-                    label: s.name,
-                    color: s.color,
-                    ...replies.perSpeaker[s.index],
-                  }))}
-                  capMs={replies.capMs}
-                  resolutionMs={replies.resolutionMs}
-                />
-              ),
-          },
+          ...(leadWithMedian ? [medians, buckets] : [buckets, medians]),
           {
             id: "table",
             label: "표",
@@ -138,7 +103,7 @@ export function Replies({ report }: { report: Report }) {
                 head={["사람", "중앙값", "빠른 25%", "느린 25%", "느린 10%", "1분 안", "횟수"]}
               >
                 {withData.map((s) => {
-                  const d = replies.perSpeaker[s.index];
+                  const d = replies.bySpeaker[s.index];
                   return (
                     <DataRow
                       key={s.index}
@@ -148,8 +113,8 @@ export function Replies({ report }: { report: Report }) {
                         formatReplyTime(d.p25, replies.resolutionMs),
                         formatReplyTime(d.p75, replies.resolutionMs),
                         formatReplyTime(d.p90, replies.resolutionMs),
-                        pct(d.within1min),
-                        count(d.count),
+                        formatPercent(d.within1min),
+                        formatCount(d.count),
                       ]}
                     />
                   );
@@ -171,8 +136,7 @@ export function Replies({ report }: { report: Report }) {
             key: String(s.index),
             label: s.name,
             color: s.color,
-            density: replies.perSpeaker[s.index].density,
-            count: replies.perSpeaker[s.index].count,
+            density: replies.bySpeaker[s.index].density,
           }))}
         />
       </Figure>
@@ -192,9 +156,9 @@ export function Replies({ report }: { report: Report }) {
                   series={trendSeries}
                   ascending={leadWithMedian}
                   scale={leadWithMedian ? "log" : "linear"}
-                  format={(v) => (leadWithMedian ? formatReplyTime(v, replies.resolutionMs) : pct(v))}
+                  format={(v) => (leadWithMedian ? formatReplyTime(v, replies.resolutionMs) : formatPercent(v))}
                   formatTick={(v) =>
-                    leadWithMedian ? formatDuration(Math.round(v / 60_000) * 60_000 || v) : pct(v)
+                    leadWithMedian ? formatDuration(Math.round(v / 60_000) * 60_000 || v) : formatPercent(v)
                   }
                 />
               ),
@@ -215,7 +179,7 @@ export function Replies({ report }: { report: Report }) {
                                 replies.monthlyBySpeaker[i][s.index],
                                 replies.resolutionMs,
                               )
-                            : pct(replies.monthlyFastBySpeaker[i][s.index]),
+                            : formatPercent(replies.monthlyFastBySpeaker[i][s.index]),
                         ),
                       ]}
                     />
@@ -233,7 +197,7 @@ export function Replies({ report }: { report: Report }) {
       >
         <div className="grid gap-8 sm:grid-cols-2">
           {withData.slice(0, 4).map((s) => {
-            const stats = replies.perSpeaker[s.index];
+            const stats = replies.bySpeaker[s.index];
             const source = leadWithMedian ? stats.byHour : stats.byHourFast;
             const columns = Array.from({ length: 24 }, (_, h) => ({
               key: String(h),
@@ -242,17 +206,10 @@ export function Replies({ report }: { report: Report }) {
             }));
             return (
               <div key={s.index}>
-                <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 rounded-[3px]"
-                    style={{ background: s.color }}
-                  />
-                  {s.name}
-                </p>
+                <SpeakerHeading name={s.name} color={s.color} className="mb-3" />
                 <ColumnChart
                   data={columns}
-                  format={(v) => (leadWithMedian ? formatReplyTime(v * 1000, replies.resolutionMs) : pct(v))}
+                  format={(v) => (leadWithMedian ? formatReplyTime(v * 1000, replies.resolutionMs) : formatPercent(v))}
                   labelFor={(key) => `${key}시`}
                   height={130}
                   color={s.color}

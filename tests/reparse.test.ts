@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { buildCorpus, extendCorpus, messagesOf, parseWithFormat, reparse, replaceCorpus, supersedes, type ParseResult, type RawMessage } from "../src/parser";
 import { buildRoster } from "../src/analysis/view";
+import {
+  buildCorpus,
+  extendCorpus,
+  messagesOf,
+  parseWithFormat,
+  reparse,
+  replaceCorpus,
+  supersedes,
+  type ParseResult,
+  type RawMessage,
+} from "../src/parser";
 import { ANDROID, CSV } from "./fixtures";
 
 const bufferOf = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
@@ -9,7 +19,6 @@ const at = (day: number, minute: number) => new Date(2024, 2, day, 9, minute).ge
 const result = (messages: RawMessage[], format: ParseResult["format"] = "android"): ParseResult => ({
   format,
   roomName: null,
-  savedAt: null,
   messages,
   skippedLines: 0,
 });

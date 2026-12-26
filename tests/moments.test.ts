@@ -10,7 +10,8 @@ import {
   fullRange,
   type ExpressionId,
 } from "../src/analysis";
-import { buildCorpus, type Corpus } from "../src/parser";
+import type { Corpus } from "../src/parser";
+import { corpusOf } from "./helpers";
 
 const PEOPLE = ["가온", "나린", "다솜"];
 
@@ -22,10 +23,7 @@ function room(lines: Array<[number, string, number, string]>): Corpus {
     const [h, m] = at.split(":").map(Number);
     return { ts: new Date(2024, 2, day, h, m).getTime(), speaker: PEOPLE[who], text };
   });
-  return buildCorpus([{ format: "android", roomName: "t", savedAt: null, messages: [...intro, ...messages], skippedLines: 0 }], {
-    roomId: "t",
-    roomName: "t",
-  });
+  return corpusOf([...intro, ...messages]);
 }
 
 const momentsOf = (corpus: Corpus) => {
@@ -88,7 +86,6 @@ describe("moments", () => {
     );
     expect(m.echoes.chains).toBe(1);
     expect(m.echoes.longest).toMatchObject({ text: "가자", people: 3 });
-    expect([...m.echoes.started]).toEqual([1, 0, 0]);
     expect([...m.echoes.joined]).toEqual([0, 1, 1]);
   });
 
@@ -104,7 +101,7 @@ describe("moments", () => {
   it("reads mentions, longest name first", () => {
     const messages = ["김서", "김서연", "이준"].map((speaker, k) => ({ ts: new Date(2024, 2, 1, 9, k).getTime(), speaker, text: "안녕" }));
     messages.push({ ts: new Date(2024, 2, 1, 9, 5).getTime(), speaker: "이준", text: "@김서연 어디야" });
-    const corpus = buildCorpus([{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }], { roomId: "t", roomName: "t" });
+    const corpus = corpusOf(messages);
     const m = momentsOf(corpus);
     expect(m.mentionTotal).toBe(1);
     expect([...m.mentioned]).toEqual([0, 1, 0]);

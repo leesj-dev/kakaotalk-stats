@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildCorpus, classify, Kind, parseWithFormat, type RawMessage } from "../src/parser";
 import { buildReport, createTokenizer, type Report, type Tokenizer } from "../src/analysis";
 import { isPredicate, plainEndings } from "../src/analysis/endings";
 import { pieces } from "../src/analysis/tokenize";
+import { classify, Kind, parseWithFormat, type RawMessage } from "../src/parser";
+import { corpusOf } from "./helpers";
 
 describe("playful endings", () => {
   it("restores the spelling the analyser knows", () => {
@@ -45,10 +46,7 @@ describe("words of one room", () => {
       speaker: i % 5 < 3 ? "가온" : "나린",
       text: lines[i % lines.length],
     }));
-    const corpus = buildCorpus([{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }], {
-      roomId: "t",
-      roomName: "t",
-    });
+    const corpus = corpusOf(messages);
     report = buildReport(corpus, { tokenizer });
   });
   afterAll(() => tokenizer.release());

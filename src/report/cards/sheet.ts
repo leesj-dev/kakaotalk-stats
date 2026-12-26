@@ -1,4 +1,4 @@
-import { dayIndexToParts, weekdayOf } from "../../analysis/dates";
+import { dayIndexToParts, weekdayOf } from "../../analysis";
 import type { TimeReport } from "../../analysis/time";
 
 /** 0 for silence, otherwise how dark to draw it; undefined outside the record. */

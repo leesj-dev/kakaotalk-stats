@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
+import { formatCount, formatPercent } from "../format";
 import { niceTicks, type AxisTick } from "./scale";
 import { TimeAxis } from "./TimeAxis";
 import { TipRows, Tooltip } from "./Tooltip";
 import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
-export interface StackedColumnsProps {
+interface StackedColumnsProps {
   periods: Array<{ key: number; label: string }>;
   ticksFor: (room: number) => AxisTick[];
   series: Array<{ key: string; label: string; color: string }>;
@@ -38,7 +39,7 @@ export function StackedColumns({
   format,
 }: StackedColumnsProps) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
   const [hover, setHover] = useState(-1);
 
   const S = series.length;
@@ -75,8 +76,7 @@ export function StackedColumns({
     const p = Math.min(P - 1, Math.max(0, Math.floor((e.clientX - box.left - PAD_LEFT) / slot)));
     setHover(p);
     show(
-      PAD_LEFT + (p + 0.5) * slot,
-      e.clientY - box.top,
+      e,
       <TipRows
         heading={`${periods[p].label}, ${format(totals[p])}`}
         rows={series
@@ -86,9 +86,10 @@ export function StackedColumns({
           .map((r) => ({
             label: r.label,
             color: r.color,
-            value: mode === "expand" ? `${(r.share * 100).toFixed(1)}%` : format(r.raw),
+            value: mode === "expand" ? formatPercent(r.share, 1) : format(r.raw),
           }))}
       />,
+      PAD_LEFT + (p + 0.5) * slot,
     );
   };
   const leave = () => {
@@ -103,7 +104,7 @@ export function StackedColumns({
           <g key={t}>
             <line x1={PAD_LEFT} x2={width} y1={yOf(t)} y2={yOf(t)} stroke={t === 0 ? "var(--c-axis)" : "var(--c-grid)"} />
             <text x={PAD_LEFT - 10} y={yOf(t)} fontSize={13} fill="var(--c-ink-3)" textAnchor="end" dominantBaseline="middle" className="tnum">
-              {mode === "expand" ? `${t * 100}%` : t.toLocaleString("ko-KR")}
+              {mode === "expand" ? `${t * 100}%` : formatCount(t)}
             </text>
           </g>
         ))}

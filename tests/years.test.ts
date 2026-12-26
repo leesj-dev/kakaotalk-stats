@@ -12,7 +12,8 @@ import {
   yearsOf,
   yearWindows,
 } from "../src/analysis";
-import { buildCorpus, type Corpus } from "../src/parser";
+import type { Corpus } from "../src/parser";
+import { corpusOf } from "./helpers";
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime();
 const day = (y: number, m: number, d: number) => dayIndex(at(y, m, d));
@@ -20,7 +21,7 @@ const span = (r: { from: number; to: number }) => [dayIndex(r.from), dayIndex(r.
 
 function room(lines: Array<[number, string, string]>): Corpus {
   const messages = lines.map(([ts, speaker, text]) => ({ ts, speaker, text }));
-  return buildCorpus([{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }], { roomId: "t", roomName: "t" });
+  return corpusOf(messages);
 }
 
 describe("year windows", () => {

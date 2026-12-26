@@ -1,16 +1,19 @@
-import type { Report } from "../analysis";
-import { formatReplyTime } from "../analysis";
-import { dayIndexToParts } from "../analysis/dates";
+import { dayIndexToParts, type Report } from "../analysis";
 import { CalendarHeatmap } from "../charts/CalendarHeatmap";
 import { ColumnChart } from "../charts/ColumnChart";
-import { DataRow, DataTable, Figure } from "../charts/Figure";
+import { DataRow, DataTable } from "../charts/DataTable";
+import { Figure } from "../charts/Figure";
 import { RankedBars } from "../charts/RankedBars";
+import { formatCount, formatLongDay, formatMonthDay, formatPercent, formatReplyTime } from "../format";
 import { BuzzLegend, BuzzTimeline } from "./BuzzTimeline";
-import { RecordGrid, recordsOf } from "./Records";
+import { titleEach } from "./person";
+import { RecordGrid } from "./Records";
+import { recordsOf } from "./roomRecords";
 import { Pair, Section } from "./Section";
 import { StatTile } from "./StatTile";
-import { TitleList } from "./Titles";
-import { count, pct, titleEach, useSpeakers } from "./useSpeakers";
+import { TitleList } from "./TitleList";
+import { laughterLetters, pictureCount } from "./totals";
+import { useSpeakers } from "./useSpeakers";
 
 export function Overview({
   report,
@@ -21,27 +24,26 @@ export function Overview({
   onSelectWord: (word: string) => void;
   onOpenCards: () => void;
 }) {
-  const { media, moments, words } = report;
+  const { overview, time, media, moments, buzz } = report;
   const speakers = useSpeakers(report);
-  const { overview, time, buzz } = report;
   const peakHour = [...time.byHour].indexOf(Math.max(...time.byHour));
   const peak = time.peakDay;
   const sameYear = dayIndexToParts(time.days[0] ?? 0).year === dayIndexToParts(time.days.at(-1) ?? 0).year;
 
-  const letters = words?.laughter.reduce((n, l) => n + l.letters, 0) ?? 0;
-  const pictures = media.items.photo + media.items.video;
+  const letters = laughterLetters(report);
+  const pictures = pictureCount(report);
   const tiles = [
-    { label: "메시지", value: `${count(overview.messages)}개` },
-    { label: "글자 수", value: `${count(overview.characters)}자` },
-    { label: "대화한 날", value: `${count(overview.activeDays)}일`, note: overview.spanDays === 0 ? undefined : `${count(overview.spanDays)}일의 ${Math.floor((overview.activeDays / overview.spanDays) * 100)}%` },
-    { label: "대화한 날 평균", value: `${count(Math.round(overview.perActiveDay))}개` },
-    { label: "나눈 대화", value: `${count(overview.sessions)}번`, note: `한 번에 평균 ${count(Math.round(overview.meanSessionLength))}개` },
-    { label: "답장 중앙값", value: formatReplyTime(report.replies.overallMedian, report.replies.resolutionMs), note: `1분 안에 ${pct(report.replies.overallWithin1min)}` },
-    { label: "ㅋ, ㅎ", value: `${count(letters)}자` },
-    { label: "사진, 동영상", value: `${count(pictures)}개` },
-    { label: "이모티콘", value: `${count(media.total.emoticon)}개` },
-    { label: "통화", value: `${count(moments.calls.total)}번` },
-    { label: "링크", value: `${count(media.total.link)}개` },
+    { label: "메시지", value: `${formatCount(overview.messages)}개` },
+    { label: "글자 수", value: `${formatCount(overview.characters)}자` },
+    { label: "대화한 날", value: `${formatCount(overview.activeDays)}일`, note: overview.spanDays === 0 ? undefined : `${formatCount(overview.spanDays)}일의 ${Math.floor((overview.activeDays / overview.spanDays) * 100)}%` },
+    { label: "대화한 날 평균", value: `${formatCount(Math.round(overview.perActiveDay))}개` },
+    { label: "나눈 대화", value: `${formatCount(overview.sessions)}번`, note: `한 번에 평균 ${formatCount(Math.round(overview.meanSessionLength))}개` },
+    { label: "답장 중앙값", value: formatReplyTime(report.replies.overallMedian, report.replies.resolutionMs), note: `1분 안에 ${formatPercent(report.replies.overallWithin1min)}` },
+    { label: "ㅋ, ㅎ", value: `${formatCount(letters)}자` },
+    { label: "사진, 동영상", value: `${formatCount(pictures)}개` },
+    { label: "이모티콘", value: `${formatCount(media.total.emoticon)}개` },
+    { label: "통화", value: `${formatCount(moments.calls.total)}번` },
+    { label: "링크", value: `${formatCount(media.total.link)}개` },
   ]
     // The first seven always; the rest only where there is something to report.
     .filter((t, i) => i < 7 || !/^0[개번]$/.test(t.value))
@@ -69,9 +71,9 @@ export function Overview({
                     label: s.name,
                     value: report.traits[s.index].messages,
                     color: s.color,
-                    sub: pct(report.traits[s.index].share, 1),
+                    sub: formatPercent(report.traits[s.index].share, 1),
                   }))}
-                  format={(v) => `${count(v)}개`}
+                  format={(v) => `${formatCount(v)}개`}
                 />
               ),
             },
@@ -82,7 +84,7 @@ export function Overview({
                 <DataTable head={["이름", "메시지", "비율", "평균 길이"]}>
                   {speakers.map((s) => {
                     const t = report.traits[s.index];
-                    return <DataRow key={s.index} cells={[s.name, count(t.messages), pct(t.share, 1), `${t.meanLength.toFixed(1)}자`]} />;
+                    return <DataRow key={s.index} cells={[s.name, formatCount(t.messages), formatPercent(t.share, 1), `${t.meanLength.toFixed(1)}자`]} />;
                   })}
                 </DataTable>
               ),
@@ -96,7 +98,7 @@ export function Overview({
           title="날짜별 메시지"
           aside={
             peak !== null &&
-            `최다 ${sameYear ? "" : `${dayIndexToParts(peak.day).year}년 `}${dayIndexToParts(peak.day).month}월 ${dayIndexToParts(peak.day).date}일 ${count(peak.count)}개`
+            `최다 ${(sameYear ? formatMonthDay : formatLongDay)(peak.day)} ${formatCount(peak.count)}개`
           }
         >
           <CalendarHeatmap days={time.days} counts={time.dailyTotal} />
@@ -104,7 +106,7 @@ export function Overview({
         <Figure title="시간대별 메시지" aside={overview.messages > 0 && `최다 ${peakHour}시`}>
           <ColumnChart
             data={Array.from(time.byHour, (value, h) => ({ key: String(h), label: h % 6 === 0 ? `${h}시` : "", value }))}
-            format={(v) => `${count(v)}개`}
+            format={(v) => `${formatCount(v)}개`}
             labelFor={(key) => `${key}시`}
             highlightKey={String(peakHour)}
           />
@@ -134,7 +136,7 @@ export function Overview({
       </button>
 
       {report.skippedLines > 20 && (
-        <p className="text-sm text-ink-3">읽지 못한 줄 {count(report.skippedLines)}개</p>
+        <p className="text-sm text-ink-3">읽지 못한 줄 {formatCount(report.skippedLines)}개</p>
       )}
     </Section>
   );

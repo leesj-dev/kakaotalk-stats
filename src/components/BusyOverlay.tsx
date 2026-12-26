@@ -1,9 +1,6 @@
 import { useSession } from "../store/session";
 
-/**
- * Shown while the worker chews. It can animate honestly because the work is not
- * on this thread — v1's spinner froze along with everything else.
- */
+/** Shown while the worker is busy. */
 export function BusyOverlay() {
   const busy = useSession((s) => s.busy);
   if (busy === null) return null;

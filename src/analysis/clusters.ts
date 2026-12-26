@@ -1,8 +1,10 @@
 import { Kind, messageText } from "../parser";
-import { nameKeys } from "./buzz";
 import type { Sessions } from "./sessions";
+import { tally } from "./stats";
+import type { NounReader } from "./tokenize";
 import type { View } from "./view";
-import { foldCounts } from "./words";
+import { foldCounts } from "./wordCounts";
+import { nameKeys } from "./wordIndex";
 
 /**
  * Nouns that keep turning up together: what the room comes back to.
@@ -33,7 +35,7 @@ const sameWord = (a: string, b: string) => a.includes(b) || b.includes(a);
 export function analyzeClusters(
   view: View,
   sessions: Sessions,
-  tokenizer: { nouns(text: string, i: number): readonly string[] },
+  tokenizer: NounReader,
 ): WordCluster[] {
   const { idx, corpus } = view;
   const raw = new Map<string, number>();
@@ -47,7 +49,7 @@ export function analyzeClusters(
         if (corpus.kind[i] !== Kind.Text) continue;
         for (const noun of tokenizer.nouns(messageText(corpus, i), i)) {
           if (noun.length < 2) continue;
-          raw.set(noun, (raw.get(noun) ?? 0) + 1);
+          tally(raw, noun);
           words.add(noun.toLowerCase());
         }
       }
@@ -60,7 +62,7 @@ export function analyzeClusters(
   // People are named next to whatever they were doing; that is not a subject.
   const names = nameKeys(corpus.speakers);
   const spread = new Map<string, number>();
-  for (const words of stretches) for (const w of words) spread.set(w, (spread.get(w) ?? 0) + 1);
+  for (const words of stretches) for (const w of words) tally(spread, w);
   const vocabulary = [...spread]
     .filter(([w, n]) => n >= MIN_STRETCHES && n <= D * MAX_SPREAD && !names.has(w))
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))

@@ -14,15 +14,16 @@ import {
   pairFloor,
   type SpeakerTraits,
 } from "../src/analysis";
+import { classify, Kind, type Corpus } from "../src/parser";
 import { fastestReplier } from "../src/report/useSpeakers";
-import { buildCorpus, classify, type Corpus, Kind, parseAuto } from "../src/parser";
+import { corpusOf, parseAuto } from "./helpers";
 
 type Line = [ts: Date, speaker: string | null, text: string];
 const at = (day: number, minute = 0) => new Date(2024, 0, day, 12, minute);
 
-function corpusOf(lines: Line[]): Corpus {
+function roomOf(lines: Line[]): Corpus {
   const messages = lines.map(([ts, speaker, text]) => ({ ts: ts.getTime(), speaker, text }));
-  return buildCorpus([{ format: "csv", roomName: "t", savedAt: null, messages, skippedLines: 0 }], { roomId: "t", roomName: "t" });
+  return corpusOf(messages, "csv");
 }
 const report = (corpus: Corpus) => buildReport(corpus, { tokenizer: createRuleTokenizer() });
 
@@ -45,25 +46,25 @@ describe("system lines and speech", () => {
 
 describe("numbers", () => {
   it("keeps silent weeks on the axis", () => {
-    const { time } = report(corpusOf([[at(1), "가온", "하나"], [at(100), "나린", "둘"]]));
+    const { time } = report(roomOf([[at(1), "가온", "하나"], [at(100), "나린", "둘"]]));
     expect(time.weeks).toHaveLength(15);
     expect(time.weeks[1] - time.weeks[0]).toBe(7);
   });
 
   it("does not read a question into an address", () => {
     const lines: Line[] = Array.from({ length: 20 }, (_, i) => [at(1, i), "가온", `https://a.com/?q=${i}`]);
-    const corpus = corpusOf([...lines, [at(1, 30), "가온", "안녕"], [at(1, 31), "나린", "안녕"]]);
+    const corpus = roomOf([...lines, [at(1, 30), "가온", "안녕"], [at(1, 31), "나린", "안녕"]]);
     expect(report(corpus).traits[0].questionRate).toBe(0);
   });
 
   it("counts only the people who spoke in the range", () => {
-    const corpus = corpusOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"], [at(50), "가온", "셋"]]);
+    const corpus = roomOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"], [at(50), "가온", "셋"]]);
     const range = { from: at(40).getTime(), to: at(60).getTime() };
     expect(buildReport(corpus, { tokenizer: null, range }).overview.speakers).toBe(1);
   });
 
   it("gives a shared or uncontested first place to nobody", () => {
-    const { traits } = report(corpusOf([[at(1), "가온", "뭐해?"], [at(1, 1), "나린", "뭐해?"]]));
+    const { traits } = report(roomOf([[at(1), "가온", "뭐해?"], [at(1, 1), "나린", "뭐해?"]]));
     const same = traits.map((t) => ({ ...t, messages: 100, questionRate: 0.9 }));
     const asks = (ts: SpeakerTraits[]) => awardTitles(ts, 200).filter((t) => t.label === "질문왕");
     expect(asks(same)).toEqual([]);
@@ -72,7 +73,7 @@ describe("numbers", () => {
 
   it("does not count a late answer as none", () => {
     const moments = (gap: number) => {
-      const corpus = corpusOf([
+      const corpus = roomOf([
         [at(1), "가온", "뭐해?"],
         [new Date(at(1).getTime() + gap * 60_000), "나린", "밥 먹어"],
         [at(3), "나린", "끝"],
@@ -85,7 +86,7 @@ describe("numbers", () => {
   });
 
   it("asks for ten replies before ranking a pair", () => {
-    const { network } = report(corpusOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"]]));
+    const { network } = report(roomOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"]]));
     expect(pairFloor(network)).toBe(10);
   });
 });
@@ -110,13 +111,13 @@ describe("the fastest to reply", () => {
       say(120, `사람${i % 8}`);
       if (i % 16 === 0) say(5, "번개");
     }
-    const r = report(corpusOf(lines));
+    const r = report(roomOf(lines));
     expect(r.order.slice(0, 8).map((s) => r.speakers[s])).not.toContain("번개");
     expect(r.speakers[fastestReplier(r)!]).toBe("번개");
   });
 
   it("is nobody when nobody replied enough", () => {
-    expect(fastestReplier(report(corpusOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"]])))).toBeNull();
+    expect(fastestReplier(report(roomOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"]])))).toBeNull();
   });
 });
 
@@ -147,7 +148,7 @@ describe("chronicle", () => {
       for (let i = 0; i < n; i++) lines.push([at(day, i), i % 2 === 0 ? "가온" : "나린", `말 ${day} ${i}`]);
     }
     lines.push([at(60), "나린", "오랜만"]);
-    const { chronicle } = report(corpusOf(lines));
+    const { chronicle } = report(roomOf(lines));
     expect(chronicle.map((e) => e.kind)).toEqual(["first", "member", "busy", "resumed"]);
     expect(chronicle[1]).toMatchObject({ names: ["나린"] });
     expect(chronicle[2]).toMatchObject({ messages: 120, ratio: 12 });
@@ -163,7 +164,7 @@ describe("words together", () => {
       topics[day % 6].forEach((w, i) => lines.push([at(day, i), i % 2 === 0 ? "가온" : "나린", `${w} 이야기`]));
     }
     const tokenizer = await createTokenizer();
-    const { clusters } = buildReport(corpusOf(lines), { tokenizer });
+    const { clusters } = buildReport(roomOf(lines), { tokenizer });
     tokenizer.release();
     const groups = clusters.map((c) => [...c.words].sort().join());
     for (const t of topics) expect(groups).toContain([...t].sort().join());
@@ -179,7 +180,7 @@ describe("borrowed words", () => {
       if (day % 2 === 0) lines.push([at(day, 10), "가온", `${word} 좋네`]);
       if (day >= from && day % 2 === 1) lines.push([at(day, 20), "나린", `${word} 맞네`]);
     }
-    return corpusOf(lines);
+    return roomOf(lines);
   };
 
   it("goes from the one who had it to the one who took it up", () => {

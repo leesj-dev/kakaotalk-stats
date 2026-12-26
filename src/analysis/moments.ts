@@ -1,6 +1,7 @@
-import { isMedia, Kind, messageText } from "../parser";
-import { DayCursor } from "./dates";
+import { isWritten, Kind, messageText } from "../parser";
+import { DayCursor, hourOf } from "./dates";
 import { REPLY_CAP_MS, SESSION_GAP_MS, type Sessions } from "./sessions";
+import { tally } from "./stats";
 import type { View } from "./view";
 
 /**
@@ -42,8 +43,6 @@ export interface EchoReport {
   chains: number;
   longest: Echo | null;
   top: Array<{ text: string; count: number }>;
-  /** speaker → chains they set off */
-  started: Uint32Array;
   /** speaker → chains they joined */
   joined: Uint32Array;
 }
@@ -161,7 +160,6 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
   const saidByAll = new Map<string, number>();
 
   // ---- echoes ----
-  const echoStarted = counter();
   const echoJoined = counter();
   const echoTexts = new Map<string, number>();
   let longestEcho: Echo | null = null;
@@ -170,9 +168,8 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
   const endChain = () => {
     if (chain !== null && chain.people.length >= 2) {
       chains++;
-      echoStarted[chain.people[0]]++;
       for (const s of chain.people.slice(1)) echoJoined[s]++;
-      echoTexts.set(chain.text, (echoTexts.get(chain.text) ?? 0) + 1);
+      tally(echoTexts, chain.text);
       if (longestEcho === null || chain.people.length > longestEcho.people) {
         longestEcho = { text: quoteOf(chain.text), people: chain.people.length, ts: chain.ts };
       }
@@ -257,7 +254,7 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
       if (prev >= 0) dayLasts[prev]++;
       waking = w;
     }
-    const hour = new Date(ts).getHours();
+    const hour = hourOf(ts);
     if (hour >= 2 && hour < 5 && lastLateNight[s] !== w) {
       lateNights[s]++;
       lastLateNight[s] = w;
@@ -297,7 +294,7 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
       }
     }
 
-    if (isMedia(kind) || kind === Kind.Link) {
+    if (!isWritten(kind)) {
       endChain();
       continue;
     }
@@ -334,8 +331,8 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
     if (!quiet && text.length <= 24) {
       const phrase = text.replace(EDGE_NOISE, "").replace(/\s+/g, " ");
       if (phrase.length >= 2) {
-        said[s].set(phrase, (said[s].get(phrase) ?? 0) + 1);
-        saidByAll.set(phrase, (saidByAll.get(phrase) ?? 0) + 1);
+        tally(said[s], phrase);
+        tally(saidByAll, phrase);
       }
     }
   }
@@ -355,7 +352,7 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
     const next = to + 1 < N ? idx[to + 1] : -1;
     const waited = (next < 0 ? view.range.to : corpus.ts[next]) - corpus.ts[last];
     const answered = waited <= REPLY_CAP_MS && (next < 0 || corpus.speaker[next] !== corpus.speaker[last]);
-    const spoken = !isMedia(corpus.kind[last]) && corpus.kind[last] !== Kind.Link;
+    const spoken = isWritten(corpus.kind[last]);
     if (!answered && spoken && /[?？][ㅋㅎㅠㅜ\s]*$/.test(messageText(corpus, last))) unanswered[corpus.speaker[last]]++;
     const count = to - from + 1;
     if (longestSession !== null && count <= longestSession.messages) continue;
@@ -401,7 +398,6 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
         .sort((a, b) => b[1] - a[1])
         .slice(0, 8)
         .map(([text, count]) => ({ text: quoteOf(text), count })),
-      started: echoStarted,
       joined: echoJoined,
     },
     habits,

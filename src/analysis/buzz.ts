@@ -1,33 +1,21 @@
-import { isMedia, Kind, messageText, type Corpus } from "../parser";
-import { DAY_MS, dayIndex, monthIndex, weekdayOf } from "./dates";
-import { STOPWORDS, WORD_ENDINGS } from "./stopwords.ko";
-import { normalizeForTokens, type Tokenizer } from "./tokenize";
+import { dayIndex } from "./dates";
+import { buildPeriods, periodAt, type Periods } from "./periods";
+import { sum, tally } from "./stats";
+import { buildStems, spelling } from "./stems";
+import type { Tokenizer } from "./tokenize";
 import { peopleOf, type WordUse } from "./usage";
 import type { View } from "./view";
+import { DAILY_CAP, nameKeys, standsAlone, wordIndexOf, type WordIndex } from "./wordIndex";
 
 /**
  * Words the room caught, and words it dropped.
  *
- * v2 looked for these among the 200 commonest nouns, comparing the first half
- * of the timeline with the second. That misses a craze four ways: the analyser
- * splits or discards most new words (갓생 came back as nothing at all), a craze
- * rarely outranks everyday nouns, one that rises and dies mid-timeline has equal
- * halves, and a word only one person repeats is not a craze.
- *
- * So the unit here is the written form rather than the noun, and the test is a
+ * The unit is the written form rather than the noun, since the analyser splits or
+ * discards most new words (갓생 comes back as nothing at all). The test is a
  * temporal scan: is there one stretch of time where this word was used far more
- * than the message volume accounts for, by more than one person?
+ * than the message volume accounts for, by more than one person? Comparing one
+ * half of the timeline with the other would miss a craze that dies midway.
  */
-
-export type PeriodUnit = "week" | "month";
-
-export interface Periods {
-  unit: PeriodUnit;
-  /** `month`: months since year 0. `week`: day index of the Monday. Gaps included. */
-  keys: number[];
-  /** text messages in each period, the denominator for every rate */
-  messages: Uint32Array;
-}
 
 export interface BuzzWord extends WordUse {
   /** what every spelling of it shares, closed up */
@@ -51,8 +39,9 @@ export interface BuzzReport {
   topics: BuzzWord[];
 }
 
-const MIN_SPAN_DAYS = 42;
-const MONTHLY_FROM_DAYS = 400;
+/** Everything the room took up, whether or not it is still in use. */
+export const crazesOf = ({ current, past }: BuzzReport): BuzzWord[] => [...current, ...past];
+
 const MIN_COUNT = 8;
 const MIN_DAYS = 3;
 const MIN_RATIO = 4;
@@ -60,178 +49,10 @@ const MIN_RATIO = 4;
 const MIN_SCORE = 12;
 /** A word used through more of the range than this has no "outside" to compare with. */
 const MAX_COVERAGE = 0.85;
-/** One person repeating a word all day counts this many times. */
-const DAILY_CAP = 3;
-/** Longer bodies are pasted notices and articles, not anyone's own words. */
-const MAX_LENGTH = 300;
-
-/** Whether message `i` is somebody's own words, the only place a craze can live. */
-export function isOwnWords(corpus: Corpus, i: number): boolean {
-  const kind = corpus.kind[i];
-  return !isMedia(kind) && kind !== Kind.Link && corpus.textOff[i + 1] - corpus.textOff[i] <= MAX_LENGTH;
-}
+/** Shown of each kind. */
 const LIST_N = 12;
 /** Past this one person's share, a word is their habit rather than a craze. */
 const MAX_SHARE = 0.8;
-
-export function periodOf(unit: PeriodUnit, ts: number): number {
-  if (unit === "month") return monthIndex(ts);
-  const day = dayIndex(ts);
-  return day - weekdayOf(day);
-}
-
-export function buildPeriods(view: View): Periods | null {
-  const { idx, corpus } = view;
-  if (idx.length === 0) return null;
-  const from = corpus.ts[idx[0]];
-  const to = corpus.ts[idx[idx.length - 1]];
-  const span = dayIndex(to) - dayIndex(from) + 1;
-  if (span < MIN_SPAN_DAYS) return null;
-
-  const unit: PeriodUnit = span < MONTHLY_FROM_DAYS ? "week" : "month";
-  const step = unit === "week" ? 7 : 1;
-  const start = periodOf(unit, from);
-  const keys: number[] = [];
-  for (let k = start; k <= periodOf(unit, to); k += step) keys.push(k);
-
-  const messages = new Uint32Array(keys.length);
-  for (let k = 0; k < idx.length; k++) {
-    if (!isOwnWords(corpus, idx[k])) continue;
-    messages[(periodOf(unit, corpus.ts[idx[k]]) - start) / step]++;
-  }
-  return { unit, keys, messages };
-}
-
-// ---------------------------------------------------------------------------
-// Units
-// ---------------------------------------------------------------------------
-
-const LAUGHTER = /[ㅋㅎㅠㅜㅡ]+/g;
-const CHUNK = /[\p{L}\p{N}]+/gu;
-const NUMBERISH = /^\d+[가-힣]{0,2}$/;
-
-/**
- * Every eojeol as written. `joined` when it follows the one before it directly:
- * the two closed up make `폼 미쳤다` and `폼미쳤다` one.
- */
-export function eachWord(text: string, visit: (word: string, joined: boolean) => void): void {
-  const body = normalizeForTokens(text, { keepJamo: true }).replace(LAUGHTER, " \n ");
-
-  for (const line of body.split(/[\n.,!?~…;:()[\]"“”]+/)) {
-    let joined = false;
-    for (const [chunk] of line.matchAll(CHUNK)) {
-      const word = chunk.toLowerCase();
-      if (NUMBERISH.test(word)) {
-        joined = false;
-        continue;
-      }
-      visit(word, joined);
-      joined = true;
-    }
-  }
-}
-
-/** The words of every message in a view that is somebody's own. */
-export interface WordIndex {
-  /** the messages, ascending */
-  own: Uint32Array;
-  /** `words` of `own[k]` are `start[k]` to `start[k + 1]` */
-  start: Uint32Array;
-  /** offsets into `vocabulary` */
-  words: Uint32Array;
-  joined: Uint8Array;
-  vocabulary: string[];
-}
-
-function indexWords(view: View): WordIndex {
-  const { idx, corpus } = view;
-  const own = idx.filter((i) => isOwnWords(corpus, i));
-  const start = new Uint32Array(own.length + 1);
-  const words: number[] = [];
-  const joined: number[] = [];
-  const idOf = new Map<string, number>();
-  for (let k = 0; k < own.length; k++) {
-    eachWord(messageText(corpus, own[k]), (word, follows) => {
-      let id = idOf.get(word);
-      if (id === undefined) idOf.set(word, (id = idOf.size));
-      words.push(id);
-      joined.push(follows ? 1 : 0);
-    });
-    start[k + 1] = words.length;
-  }
-  return { own, start, words: Uint32Array.from(words), joined: Uint8Array.from(joined), vocabulary: [...idOf.keys()] };
-}
-
-/**
- * What was last worked out for a room. A report over the whole history asks
- * three times over: for the words to teach the analyser, for the crazes
- * themselves, and for who took a word up from whom.
- */
-const latest = new WeakMap<Corpus, { idx: Uint32Array; words: WordIndex; crazes?: Crazes }>();
-
-function workOf(view: View) {
-  const { corpus, idx } = view;
-  let work = latest.get(corpus);
-  if (work === undefined || work.idx.length !== idx.length || !work.idx.every((i, k) => i === idx[k])) {
-    work = { idx, words: indexWords(view) };
-    latest.set(corpus, work);
-  }
-  return work;
-}
-
-export const wordIndexOf = (view: View): WordIndex => workOf(view).words;
-
-/** One syllable or a stopword is too common to stand alone, but may open a phrase: `폼 미쳤다`. */
-export const standsAlone = (word: string) => word.length > 1 && !STOPWORDS.has(word);
-
-/** `럭키비키잖아` → `럭키비키`, trying the longest ending first. */
-function stems(word: string): string[] {
-  const out: string[] = [];
-  for (const ending of WORD_ENDINGS) {
-    if (word.length - ending.length >= 2 && word.endsWith(ending)) {
-      out.push(word.slice(0, -ending.length));
-    }
-  }
-  return out;
-}
-
-/**
- * Map every written form to the stem it inflects from.
- *
- * No dictionary knows these words, so the chat itself is the evidence: an
- * ending comes off only when what remains also stands alone somewhere, or takes
- * at least two different endings (킹받네, 킹받는다).
- */
-function buildStems(forms: Map<string, number>): (word: string) => string {
-  const endingsSeen = new Map<string, number>();
-  const candidates = new Map<string, string[]>();
-  for (const form of forms.keys()) {
-    const found = stems(form);
-    if (found.length === 0) continue;
-    candidates.set(form, found);
-    for (const stem of found) endingsSeen.set(stem, (endingsSeen.get(stem) ?? 0) + 1);
-  }
-
-  const memo = new Map<string, string>();
-  const resolve = (word: string): string => {
-    const known = memo.get(word);
-    if (known !== undefined) return known;
-    let out = word;
-    for (const stem of candidates.get(word) ?? []) {
-      if ((forms.get(stem) ?? 0) >= 2 || (endingsSeen.get(stem) ?? 0) >= 2) {
-        out = resolve(stem);
-        break;
-      }
-    }
-    memo.set(word, out);
-    return out;
-  };
-  return resolve;
-}
-
-// ---------------------------------------------------------------------------
-// Scan
-// ---------------------------------------------------------------------------
 
 /**
  * Kulldorff's scan statistic: the contiguous stretch whose count is least
@@ -312,7 +133,6 @@ function findCrazes(view: View, index: WordIndex): Crazes {
   const { idx, corpus } = view;
   const { own, start, words, joined, vocabulary } = index;
   const P = periods.keys.length;
-  const step = periods.unit === "week" ? 7 : 1;
 
   // ---- pass 1: which written forms exist ----
   const wordCounts = new Uint32Array(vocabulary.length);
@@ -390,7 +210,7 @@ function findCrazes(view: View, index: WordIndex): Crazes {
       daily.clear();
       dailyDay = day;
     }
-    const period = (periodOf(periods.unit, ts) - periods.keys[0]) / step;
+    const period = periodAt(periods, ts);
     const speaker = corpus.speaker[i];
 
     for (const [stem, form] of here) {
@@ -409,15 +229,12 @@ function findCrazes(view: View, index: WordIndex): Crazes {
         tallies.set(stem, t);
       }
       t.uses[period]++;
-      t.forms.set(form, (t.forms.get(form) ?? 0) + 1);
+      tally(t.forms, form);
       const person = t.people.get(speaker);
       if (person === undefined) t.people.set(speaker, { count: 1, at: i });
       else person.count++;
 
-      const dailyKey = `${speaker} ${stem}`;
-      const today = (daily.get(dailyKey) ?? 0) + 1;
-      if (today > DAILY_CAP) continue;
-      daily.set(dailyKey, today);
+      if (tally(daily, `${speaker} ${stem}`) > DAILY_CAP) continue;
       t.counts[period]++;
       t.total++;
       if (t.lastDay !== day) {
@@ -426,7 +243,7 @@ function findCrazes(view: View, index: WordIndex): Crazes {
       }
       let users = t.users.get(period);
       if (users === undefined) t.users.set(period, (users = new Map()));
-      users.set(speaker, (users.get(speaker) ?? 0) + 1);
+      tally(users, speaker);
     }
   }
 
@@ -440,7 +257,7 @@ function findCrazes(view: View, index: WordIndex): Crazes {
     const hit = scan(t.counts, periods.messages, MIN_RATIO);
     if (hit === null || hit.score < MIN_SCORE) continue;
     // The daily cap hides how much of it one person said, so ask the raw counts too.
-    const uses = t.uses.reduce((a, b) => a + b, 0);
+    const uses = sum(t.uses);
     if (Math.max(...[...t.people.values()].map((p) => p.count)) > uses * MAX_SHARE) continue;
 
     const users = new Map<number, number>();
@@ -484,9 +301,18 @@ function findCrazes(view: View, index: WordIndex): Crazes {
   return { periods, words: found.filter((word) => !dropped.has(word.stem)) };
 }
 
+const latest = new WeakMap<WordIndex, Crazes>();
+
+/** Kept for as long as the index they were found in: a report asks before and after it teaches the analyser. */
+function crazesIn(view: View): Crazes {
+  const index = wordIndexOf(view);
+  let crazes = latest.get(index);
+  if (crazes === undefined) latest.set(index, (crazes = findCrazes(view, index)));
+  return crazes;
+}
+
 export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport {
-  const work = workOf(view);
-  const { periods, words } = (work.crazes ??= findCrazes(view, work.words));
+  const { periods, words } = crazesIn(view);
   const out: BuzzReport = { periods, current: [], past: [], topics: [] };
   if (periods === null) return out;
 
@@ -498,39 +324,4 @@ export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport
     if (list.length < LIST_N) list.push(word);
   }
   return out;
-}
-
-/** The plain stem when people do say it plain, else its commonest inflection. */
-function spelling(stem: string, forms: Map<string, number>): string {
-  const [top, n] = [...forms].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0];
-  return (forms.get(stem) ?? 0) * 3 >= n ? stem : top;
-}
-
-/** 홍길동 is also called 길동, 길동이 and 길동아; none of those is a craze. */
-export function nameKeys(speakers: readonly string[]): Set<string> {
-  const out = new Set<string>();
-  for (const name of speakers) {
-    for (const part of name.toLowerCase().split(/\s+/)) {
-      out.add(part);
-      if (/^[가-힣]{3}$/.test(part)) {
-        const given = part.slice(1);
-        for (const form of [given, `${given}이`, `${given}아`, `${given}야`]) out.add(form);
-      }
-    }
-  }
-  return out;
-}
-
-/** Start of a period as epoch ms, for labels. */
-export function periodStart(unit: PeriodUnit, key: number): Date {
-  return unit === "month"
-    ? new Date(Math.floor(key / 12), key % 12, 1)
-    : new Date(new Date(key * DAY_MS).getUTCFullYear(), new Date(key * DAY_MS).getUTCMonth(), new Date(key * DAY_MS).getUTCDate());
-}
-
-export function formatPeriod(unit: PeriodUnit, key: number): string {
-  const d = periodStart(unit, key);
-  const yy = String(d.getFullYear()).slice(2);
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return unit === "month" ? `${yy}.${mm}` : `${yy}.${mm}.${String(d.getDate()).padStart(2, "0")}`;
 }

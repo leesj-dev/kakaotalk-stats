@@ -1,9 +1,19 @@
 import { useCallback, useRef, useState, type ComponentType } from "react";
-import type { Report } from "../analysis";
-import { dayIndex } from "../analysis/dates";
-import { Card, type Tone } from "./cards/Card";
-import { Buzz, Chemistry, Clock, Cover, Laughter, Personal, Records, Share, Summary, Titles, WordsFace, type FaceProps } from "./cards/faces";
-import { formatSpan } from "./format";
+import { dayIndex, type Report } from "../analysis";
+import { formatSpan } from "../format";
+import { BuzzFace } from "./cards/BuzzFace";
+import { Card } from "./cards/Card";
+import { ChemistryFace } from "./cards/ChemistryFace";
+import { ClockFace } from "./cards/ClockFace";
+import { CoverFace } from "./cards/CoverFace";
+import { LaughterFace } from "./cards/LaughterFace";
+import type { FaceProps, Tone } from "./cards/layout";
+import { PersonalFace } from "./cards/PersonalFace";
+import { RecordsFace } from "./cards/RecordsFace";
+import { ShareFace } from "./cards/ShareFace";
+import { SummaryFace } from "./cards/SummaryFace";
+import { TitlesFace } from "./cards/TitlesFace";
+import { WordsFace } from "./cards/WordsFace";
 import { Empty } from "./Section";
 import { useSpeakers } from "./useSpeakers";
 
@@ -16,16 +26,16 @@ interface Entry {
 }
 
 const ENTRIES: Entry[] = [
-  { name: "표지", tone: "now", face: Cover },
-  { name: "메시지", tone: "paper", face: Share, has: (r) => r.overview.speakers >= 2 },
-  { name: "시간", tone: "ink", face: Clock },
-  { name: "기록", tone: "paper", face: Records },
-  { name: "유행어", tone: "now", face: Buzz, has: (r) => r.buzz !== null && r.buzz.periods !== null && r.buzz.current.length + r.buzz.past.length >= 2 },
+  { name: "표지", tone: "now", face: CoverFace },
+  { name: "메시지", tone: "paper", face: ShareFace, has: (r) => r.overview.speakers >= 2 },
+  { name: "시간", tone: "ink", face: ClockFace },
+  { name: "기록", tone: "paper", face: RecordsFace },
+  { name: "유행어", tone: "now", face: BuzzFace, has: (r) => r.buzz !== null && r.buzz.periods !== null && r.buzz.current.length + r.buzz.past.length >= 2 },
   { name: "단어", tone: "paper", face: WordsFace, has: (r) => (r.words?.top.length ?? 0) >= 5 },
-  { name: "웃음", tone: "ink", face: Laughter, has: (r) => r.words?.laughter.some((l) => l.letters > 0) ?? false },
-  { name: "케미", tone: "paper", face: Chemistry, has: (r) => r.network.total >= 20 },
-  { name: "칭호", tone: "ink", face: Titles, has: (r) => r.titles.length >= 3 },
-  { name: "한 장 요약", tone: "now", face: Summary },
+  { name: "웃음", tone: "ink", face: LaughterFace, has: (r) => r.words?.laughter.some((l) => l.letters > 0) ?? false },
+  { name: "케미", tone: "paper", face: ChemistryFace, has: (r) => r.network.total >= 20 },
+  { name: "칭호", tone: "ink", face: TitlesFace, has: (r) => r.titles.length >= 3 },
+  { name: "한 장 요약", tone: "now", face: SummaryFace },
 ];
 
 /** The period's story as pictures sized for a phone, and one card per person. */
@@ -71,7 +81,7 @@ export function Cards({ report }: { report: Report }) {
       <ul className={grid}>
         {everyone.map((s) => (
           <Card key={s.index} name={s.name} file={`${room} ${s.name}`} tone="paper" foot={[room, when]}>
-            <Personal report={report} speaker={s} />
+            <PersonalFace report={report} speaker={s} />
           </Card>
         ))}
       </ul>

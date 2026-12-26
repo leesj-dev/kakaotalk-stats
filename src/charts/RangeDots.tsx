@@ -1,9 +1,11 @@
-import { formatReplyTime, replyAxis } from "../analysis";
-import { useMeasure } from "./useMeasure";
+import { replyAxis } from "../analysis";
+import { formatCount, formatDuration, formatReplyTime } from "../format";
+import { gapTicks } from "./scale";
 import { TipRows, Tooltip } from "./Tooltip";
+import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
-export interface RangeDatum {
+interface RangeDatum {
   key: string;
   label: string;
   color: string;
@@ -14,19 +16,11 @@ export interface RangeDatum {
   count: number;
 }
 
-export interface RangeDotsProps {
+interface RangeDotsProps {
   data: RangeDatum[];
   capMs: number;
   resolutionMs: number;
 }
-
-const CANDIDATE_TICKS = [
-  { ms: 0, label: "즉시" },
-  { ms: 10_000, label: "10초" },
-  { ms: 60_000, label: "1분" },
-  { ms: 600_000, label: "10분" },
-  { ms: 3_600_000, label: "1시간" },
-];
 
 /**
  * Median reply time with its interquartile range and the slow tail.
@@ -39,15 +33,15 @@ const CANDIDATE_TICKS = [
  */
 export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
 
-  const axis = replyAxis(resolutionMs, capMs);
+  const axis = replyAxis(resolutionMs);
   const labelW = 92;
   const padRight = 46;
   const trackW = Math.max(60, width - labelW - padRight);
   const xOf = (ms: number) => labelW + axis.to(ms) * trackW;
 
-  const ticks = CANDIDATE_TICKS.filter((t) => t.ms === 0 || (t.ms >= resolutionMs && t.ms <= capMs));
+  const ticks = [{ ms: 0, label: "즉시" }, ...gapTicks(resolutionMs, capMs).map((ms) => ({ ms, label: formatDuration(ms) }))];
 
   const rowH = 32;
   const height = data.length * rowH + 24;
@@ -89,11 +83,8 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
                 height={rowH}
                 fill="transparent"
                 onMouseEnter={(e) => {
-                  const box = ref.current?.getBoundingClientRect();
-                  if (box === undefined) return;
                   show(
-                    e.clientX - box.left,
-                    e.clientY - box.top,
+                    e,
                     <TipRows
                       heading={d.label}
                       rows={[
@@ -101,7 +92,7 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
                         { label: "빠른 편 25%", value: formatReplyTime(d.p25, resolutionMs) },
                         { label: "느린 편 25%", value: formatReplyTime(d.p75, resolutionMs) },
                         { label: "가장 느린 10%", value: formatReplyTime(d.p90, resolutionMs) },
-                        { label: "답장 수", value: `${d.count.toLocaleString("ko-KR")}번` },
+                        { label: "답장 수", value: `${formatCount(d.count)}번` },
                       ]}
                     />,
                   );

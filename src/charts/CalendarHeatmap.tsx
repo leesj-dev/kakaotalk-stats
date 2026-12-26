@@ -1,12 +1,13 @@
 import { useMemo } from "react";
-import { dayIndexToParts, formatDay, weekdayOf, WEEKDAY_LABELS } from "../analysis/dates";
+import { dayIndexToParts, WEEKDAY_LABELS, weekdayOf } from "../analysis";
 import { ScrollArea } from "../components/ScrollArea";
+import { formatCount, formatDay } from "../format";
 import { sequentialColor } from "./palette";
-import { useMeasure } from "./useMeasure";
 import { TipRows, Tooltip } from "./Tooltip";
+import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
-export interface CalendarHeatmapProps {
+interface CalendarHeatmapProps {
   /** Contiguous day indices. */
   days: number[];
   counts: Uint32Array;
@@ -18,16 +19,10 @@ const GUTTER = 26;
 const MIN_STEP = 14;
 const ROW_LABELS = [0, 2, 4] as const; // 월, 수, 금 only, so labels never collide
 
-/**
- * Daily volume as a grid of weeks, scrolled to the latest when it does not fit.
- *
- * Replaces v1's daily bar chart, which drew one bar per day across three years
- * and was unreadable enough that the only mitigation was a brush starting at
- * the last 25% of the range.
- */
+/** Daily volume as a grid of weeks, scrolled to the latest when it does not fit. */
 export function CalendarHeatmap({ days, counts }: CalendarHeatmapProps) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
 
   const { weeks, max, full, firstWeekday } = useMemo(() => {
     const firstWeekday = days.length === 0 ? 0 : weekdayOf(days[0]);
@@ -76,57 +71,54 @@ export function CalendarHeatmap({ days, counts }: CalendarHeatmapProps) {
           ))}
         </svg>
         <ScrollArea className="flex-1" endOf={gridW}>
-        <svg
-          width={gridW}
-          height={height}
-          role="img"
-          aria-label={`일별 대화량 달력. 최대 ${max}개.`}
-          className="block"
-        >
-          {monthTicks.map((tick) => (
-            <text
-              key={tick.x}
-              x={tick.x}
-              y={11}
-              fontSize={12}
-              fill="var(--c-ink-3)"
-              className="tnum"
-            >
-              {tick.label}
-            </text>
-          ))}
+          <svg
+            width={gridW}
+            height={height}
+            role="img"
+            aria-label={`일별 대화량 달력. 최대 ${max}개.`}
+            className="block"
+          >
+            {monthTicks.map((tick) => (
+              <text
+                key={tick.x}
+                x={tick.x}
+                y={11}
+                fontSize={12}
+                fill="var(--c-ink-3)"
+                className="tnum"
+              >
+                {tick.label}
+              </text>
+            ))}
 
-          {days.map((day, i) => {
-            const slot = i + firstWeekday;
-            const column = Math.floor(slot / 7);
-            const row = slot % 7;
-            const value = counts[i];
-            return (
-              <rect
-                key={day}
-                x={column * step}
-                y={20 + row * step}
-                width={cell}
-                height={cell}
-                rx={3}
-                fill={value === 0 ? "var(--c-seq-0)" : sequentialColor(Math.min(1, value / full))}
-                onMouseEnter={(e) => {
-                  const box = ref.current?.getBoundingClientRect();
-                  if (box === undefined) return;
-                  show(
-                    e.clientX - box.left,
-                    e.clientY - box.top,
-                    <TipRows
-                      heading={formatDay(day)}
-                      rows={[{ label: "대화", value: `${value.toLocaleString("ko-KR")}개` }]}
-                    />,
-                  );
-                }}
-                onMouseLeave={hide}
-              />
-            );
-          })}
-        </svg>
+            {days.map((day, i) => {
+              const slot = i + firstWeekday;
+              const column = Math.floor(slot / 7);
+              const row = slot % 7;
+              const value = counts[i];
+              return (
+                <rect
+                  key={day}
+                  x={column * step}
+                  y={20 + row * step}
+                  width={cell}
+                  height={cell}
+                  rx={3}
+                  fill={value === 0 ? "var(--c-seq-0)" : sequentialColor(Math.min(1, value / full))}
+                  onMouseEnter={(e) => {
+                    show(
+                      e,
+                      <TipRows
+                        heading={formatDay(day)}
+                        rows={[{ label: "대화", value: `${formatCount(value)}개` }]}
+                      />,
+                    );
+                  }}
+                  onMouseLeave={hide}
+                />
+              );
+            })}
+          </svg>
         </ScrollArea>
       </div>
 

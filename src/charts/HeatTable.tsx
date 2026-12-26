@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ScrollArea } from "../components/ScrollArea";
 import { sequentialColor } from "./palette";
 
-export interface HeatRow {
+interface HeatRow {
   key: string;
   label: string;
   /** What the row counts, when its name does not say. */
@@ -20,15 +20,13 @@ const DARKEST = 3 / 7;
  * Rows have different units, so shade only ever compares people on one measure.
  * Every cell prints its value: the shade finds the maximum, the figure says it.
  */
-export function HeatTable({ columns, rows, corner = "" }: { columns: Array<{ key: string; label: ReactNode }>; rows: HeatRow[]; corner?: string }) {
+export function HeatTable({ columns, rows }: { columns: Array<{ key: string; label: ReactNode }>; rows: HeatRow[] }) {
   return (
     <ScrollArea>
       <table className="w-full border-separate border-spacing-0.5 text-sm">
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-10 bg-paper py-2 pr-4 text-left font-semibold text-ink-2">
-              {corner}
-            </th>
+            <th scope="col" className="sticky left-0 z-10 bg-paper py-2 pr-4" />
             {columns.map((c) => (
               <th key={c.key} scope="col" className="min-w-[5.25rem] max-w-[8rem] truncate px-2 py-2 text-center font-semibold">
                 {c.label}

@@ -5,8 +5,8 @@
  * others said and one yellow for what is happening now. Everything else is
  * neutral so that colour always means a person.
  *
- * Each pair is light, dark. The tokens are declared on `.light` and `.dark` as
- * well as on the root: the build compiles `light-dark()` down to variables that
+ * Each pair is light, dark. The tokens are declared on `.light` as well as on
+ * the root: the build compiles `light-dark()` down to variables that
  * resolve where they are declared, and a card pinned to `.light` inside a dark
  * page has to resolve its own.
  *
@@ -22,13 +22,8 @@
   color-scheme: light;
 }
 
-.dark {
-  color-scheme: dark;
-}
-
 :root,
-.light,
-.dark {
+.light {
   /* ---- surfaces & ink ---- */
   --c-paper: light-dark(#ffffff, #15171a);
   --c-paper-deep: light-dark(#f1f3f5, #212529);

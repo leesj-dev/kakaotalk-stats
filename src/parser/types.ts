@@ -32,10 +32,7 @@ export const SOURCE_RESOLUTION_MS: Record<SourceFormat, number> = {
   csv: 1_000,
 };
 
-/**
- * What a message actually is. v1 had no such notion, so system lines were
- * either counted as speech (CSV) or crashed the parse (Android/iOS).
- */
+/** What a message actually is. */
 export const Kind = {
   Text: 0,
   Photo: 1,
@@ -74,9 +71,9 @@ export function isMedia(kind: number): boolean {
   );
 }
 
-/** A message counted as human speech: has a speaker and (usually) words. */
-export function isSpeech(kind: number): boolean {
-  return !isSystem(kind);
+/** Something the writer typed out, rather than media or a link from elsewhere. */
+export function isWritten(kind: number): boolean {
+  return !isMedia(kind) && kind !== Kind.Link;
 }
 
 /** One parsed line, before classification and columnarisation. */
@@ -91,8 +88,6 @@ export interface RawMessage {
 export interface ParseResult {
   format: SourceFormat;
   roomName: string | null;
-  /** From the `저장한 날짜 :` header, when the export has one. */
-  savedAt: number | null;
   messages: RawMessage[];
   /** Lines that looked like content but matched no anchor. Diagnostics only. */
   skippedLines: number;
@@ -101,10 +96,8 @@ export interface ParseResult {
 /**
  * Column-oriented message store.
  *
- * v1 kept `chatroom[] → speaker[] → day[] → { chatTimes, keywordCounts }`,
- * which allocated an object per speaker per day and forced every chart to walk
- * the whole tree on each render. Columns let the analysis pass over typed
- * arrays and let the whole thing move between worker and window as transferables.
+ * Columns let the analysis pass over typed arrays, which are small for a few
+ * hundred thousand messages and are stored as they are.
  */
 export interface Corpus {
   roomId: string;

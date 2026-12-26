@@ -1,6 +1,6 @@
 import { decodeBuffer } from "./decode";
 
-export interface ZipEntry {
+interface ZipEntry {
   name: string;
   buffer: ArrayBuffer;
 }

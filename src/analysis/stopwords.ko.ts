@@ -1,10 +1,6 @@
 /**
  * Words a morphological analyser correctly labels as nouns but which say
- * nothing about a conversation.
- *
- * v1 had no stopword list at all — grep for `stopword|불용어|조사` across the
- * whole repository returns nothing — so its keyword chart was topped by
- * 그냥 / 진짜 / 근데 and by the same stem repeated with five different particles.
+ * nothing about a conversation. Without this 그냥, 진짜 and 근데 top every room.
  */
 export const STOPWORDS: ReadonlySet<string> = new Set([
   // 대명사·지시어
@@ -14,16 +10,16 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   // 의존명사·형식명사
   "것", "거", "수", "때", "듯", "만큼", "정도", "번", "개", "명", "분", "쪽",
   "중", "간", "지", "채", "김", "바", "터", "축", "따름", "나름", "뿐", "데",
-  "점", "편", "적", "면", "등", "및", "겸", "차", "측", "내", "외",
+  "점", "편", "적", "면", "등", "및", "겸", "차", "측", "외",
   // 시간 단위
   "년", "월", "일", "시", "초", "주", "요일", "오전", "오후", "시간",
   // 잦은 담화 표지
   "그냥", "진짜", "근데", "그래서", "그러면", "그럼", "아니", "네", "예", "응",
   "음", "어", "아", "오", "와", "이제", "지금", "좀", "많이", "조금", "다시",
   "너무", "정말", "완전", "약간", "잘", "더", "덜", "또", "역시", "혹시",
-  "일단", "무조건", "대부분", "머시기", "뭐시기", "모시", "그리고", "하지만", "그런데", "그러니까", "왜냐면", "때문",
+  "일단", "무조건", "대부분", "머시기", "뭐시기", "모시", "그리고", "하지만", "그런데", "그러니까", "왜냐면",
   // 대화 잡음
-  "말", "생각", "사람", "일", "때문", "이야기", "얘기", "느낌", "정신",
+  "말", "생각", "사람", "때문", "이야기", "얘기", "느낌", "정신",
   // 카카오톡 산출물
   "사진", "동영상", "이모티콘", "음성메시지", "파일", "삭제", "메시지",
   "카카오톡", "카톡", "대화", "채팅", "채팅방", "톡", "님",

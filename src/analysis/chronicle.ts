@@ -1,10 +1,11 @@
 import { Kind, messageText, NO_SPEAKER } from "../parser";
-import type { BuzzReport } from "./buzz";
+import { crazesOf, type BuzzReport } from "./buzz";
 import { dayIndex, dayIndexToTs, monthIndexToParts } from "./dates";
-import { medianSorted } from "./stats";
+import { medianSorted, sum, tally } from "./stats";
 import type { TimeReport } from "./time";
+import type { NounReader } from "./tokenize";
 import { lowerBound, type View } from "./view";
-import { foldCounts, logOdds } from "./words";
+import { foldCounts, leaningWords } from "./wordCounts";
 
 /** The room's history as a list of dated events, oldest first. */
 export type ChronicleEvent = { day: number } & (
@@ -55,7 +56,7 @@ export function analyzeChronicle(
   view: View,
   parts: { time: TimeReport; buzz: BuzzReport | null },
   excluded: ReadonlySet<number>,
-  tokenizer: { nouns(text: string, i: number): readonly string[] } | null,
+  tokenizer: NounReader | null,
 ): ChronicleEvent[] {
   const { idx, corpus } = view;
   if (idx.length === 0) return [];
@@ -70,7 +71,7 @@ export function analyzeChronicle(
   // ---- crazes, dated by the message that began each one's run ----
   const { periods } = buzz ?? { periods: null };
   if (buzz !== null && periods !== null) {
-    const strongest = [...buzz.current, ...buzz.past].sort((a, b) => b.score - a.score).slice(0, BUZZ_SHOWN);
+    const strongest = crazesOf(buzz).sort((a, b) => b.score - a.score).slice(0, BUZZ_SHOWN);
     for (const w of strongest) {
       const key = periods.keys[w.since];
       const parts = monthIndexToParts(key);
@@ -103,15 +104,7 @@ export function analyzeChronicle(
 
 /** Offset into `view.idx` of the first message at or after `ts`. */
 function firstOf({ idx, corpus }: View, ts: number): number {
-  const i = lowerBound(corpus.ts, corpus.n, ts);
-  let lo = 0;
-  let hi = idx.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (idx[mid] < i) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
+  return lowerBound(idx, idx.length, lowerBound(corpus.ts, corpus.n, ts));
 }
 
 function busyDays(time: TimeReport): Array<{ day: number; messages: number; ratio: number }> {
@@ -139,7 +132,7 @@ function busyDays(time: TimeReport): Array<{ day: number; messages: number; rati
 function wordsOfDays(
   view: View,
   days: ReadonlySet<number>,
-  tokenizer: { nouns(text: string, i: number): readonly string[] },
+  tokenizer: NounReader,
 ): Map<number, string[]> {
   const { idx, corpus } = view;
   const all = new Map<string, number>();
@@ -156,26 +149,18 @@ function wordsOfDays(
       if (mine !== undefined) byDay.set(day, mine);
     }
     for (const noun of tokenizer.nouns(messageText(corpus, i), i)) {
-      all.set(noun, (all.get(noun) ?? 0) + 1);
-      mine?.set(noun, (mine.get(noun) ?? 0) + 1);
+      tally(all, noun);
+      if (mine !== undefined) tally(mine, noun);
     }
   }
 
   const { counts: overall, display } = foldCounts(all);
-  const total = [...overall.values()].reduce((a, b) => a + b, 0);
+  const total = sum(overall.values());
   return new Map(
-    [...byDay].map(([d, raw]) => {
-      const counts = foldCounts(raw).counts;
-      const said = [...counts.values()].reduce((a, b) => a + b, 0);
-      const words = [...counts]
-        .filter(([, n]) => n >= 3)
-        .map(([key, n]) => ({ word: display.get(key) ?? key, z: logOdds(n, said, overall.get(key) ?? n, total) }))
-        .filter((w) => w.z >= 2)
-        .sort((a, b) => b.z - a.z)
-        .slice(0, 3)
-        .map((w) => w.word);
-      return [d, words];
-    }),
+    [...byDay].map(([d, counts]) => [
+      d,
+      leaningWords(counts, overall, total, { min: 3, limit: 3 }).map(({ word }) => display.get(word) ?? word),
+    ]),
   );
 }
 
@@ -188,7 +173,7 @@ function memberEvents(view: View, excluded: ReadonlySet<number>): ChronicleEvent
   const spoke = new Map<string, number>();
   for (const i of idx) {
     const name = corpus.speakers[corpus.speaker[i]];
-    spoke.set(name, (spoke.get(name) ?? 0) + 1);
+    tally(spoke, name);
   }
 
   const days = new Map<string, { day: number; action: MemberAction; names: Set<string> }>();

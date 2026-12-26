@@ -3,8 +3,6 @@ import { useMeasure } from "./useMeasure";
 export interface RadarAxis {
   key: string;
   label: string;
-  /** Rendered value for the tooltip/table, per series. */
-  format: (raw: number) => string;
 }
 
 export interface RadarSeries {
@@ -13,16 +11,13 @@ export interface RadarSeries {
   color: string;
   /** 0–1 per axis, already normalised. */
   values: number[];
-  raw: number[];
 }
 
 /**
  * Normalised comparison across a handful of measures.
  *
  * The axes carry each room's value scaled against the highest room on that
- * measure, not its *rank*. v1 plotted ranks, which threw away every difference
- * in magnitude — two rooms 40× apart looked one step apart — and its
- * 답장속도 axis ranked slowest-first on a scale labelled "speed".
+ * measure, not its *rank*: two rooms 40× apart must not look one step apart.
  */
 export function Radar({ axes, series }: { axes: RadarAxis[]; series: RadarSeries[] }) {
   const [ref, width] = useMeasure<HTMLDivElement>();

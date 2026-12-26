@@ -1,8 +1,9 @@
-import { Kind, NO_SPEAKER, isSystem, messageText, type Corpus } from "../parser";
+import { isSystem, Kind, messageText, NO_SPEAKER, type Corpus } from "../parser";
 import { DayCursor, monthIndex } from "./dates";
+import { tally } from "./stats";
 import type { Range } from "./view";
 
-export interface MediaTally {
+export interface MediaReport {
   /** kind → messages across the range */
   total: Record<string, number>;
   /** kind → per-speaker messages */
@@ -22,7 +23,6 @@ export interface MediaTally {
   fileTypes: Array<{ label: string; count: number }>;
   /** Months with a deletion, in order. Never by person: a CSV names no author. */
   deletedByMonth: Array<{ month: number; count: number }>;
-  system: number;
 }
 
 const FILE_TYPES: ReadonlyArray<[label: string, extensions: string]> = [
@@ -55,12 +55,12 @@ export function itemCount(text: string): number {
   return Math.max(1, Number(/\d+/.exec(text)?.[0] ?? 1));
 }
 
-export function tallyMedia(
+export function analyzeMedia(
   corpus: Corpus,
   range: Range,
   speakerCount: number,
   excluded: ReadonlySet<number>,
-): MediaTally {
+): MediaReport {
   const perSpeaker = () => new Uint32Array(speakerCount);
   const photo = perSpeaker();
   const video = perSpeaker();
@@ -86,16 +86,12 @@ export function tallyMedia(
   const photoDays = new Map<number, number>();
   const types = new Map<string, number>();
   const deletedMonths = new Map<number, number>();
-  let system = 0;
 
   for (let i = 0; i < corpus.n; i++) {
     const ts = corpus.ts[i];
     if (ts < range.from || ts > range.to) continue;
     const kind = corpus.kind[i];
-    if (isSystem(kind)) {
-      system++;
-      continue;
-    }
+    if (isSystem(kind)) continue;
     // Some exports strip the author from a deleted message entirely, so the
     // per-speaker tallies have to tolerate the sentinel — writing at index
     // 65535 of a typed array is a silent no-op, which would hide the bug.
@@ -135,7 +131,7 @@ export function tallyMedia(
         const type = fileType(messageText(corpus, i));
         bump(file);
         total.file++;
-        types.set(type, (types.get(type) ?? 0) + 1);
+        tally(types, type);
         break;
       }
       case Kind.Link:
@@ -147,7 +143,7 @@ export function tallyMedia(
         if (messageText(corpus, i).trim().startsWith("가려진")) break;
         const month = monthIndex(ts);
         total.deleted++;
-        deletedMonths.set(month, (deletedMonths.get(month) ?? 0) + 1);
+        tally(deletedMonths, month);
         break;
       }
       case Kind.Map:
@@ -161,7 +157,7 @@ export function tallyMedia(
     }
   }
 
-  let photoDay: MediaTally["photoDay"] = null;
+  let photoDay: MediaReport["photoDay"] = null;
   for (const [day, count] of photoDays) {
     if (photoDay === null || count > photoDay.count) photoDay = { day, count };
   }
@@ -183,6 +179,5 @@ export function tallyMedia(
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => Number(a.label === "기타") - Number(b.label === "기타") || b.count - a.count),
     deletedByMonth: [...deletedMonths].map(([month, count]) => ({ month, count })).sort((a, b) => a.month - b.month),
-    system,
   };
 }

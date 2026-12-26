@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { dayIndex } from "../analysis/dates";
-import { useSession } from "../store/session";
-import { formatSpan } from "../report/format";
+import { dayIndex } from "../analysis";
 import { SpeakerToggleList } from "../components/SpeakerToggleList";
+import { formatCount, formatSpan } from "../format";
+import { useSession } from "../store/session";
 
 /**
  * Between parsing and analysis: pick who counts.
@@ -57,11 +57,11 @@ export function Speakers() {
       {update !== null && (
         <p role="status" className="tnum mt-3 rounded-2xl bg-paper-deep px-5 py-4 text-[0.9375rem]">
           {update.replaced > 0 && (
-            <span className="block">저장된 메시지 {update.replaced.toLocaleString("ko-KR")}개를 이 파일에서 다시 읽은 내용으로 바꿉니다.</span>
+            <span className="block">저장된 메시지 {formatCount(update.replaced)}개를 이 파일에서 다시 읽은 내용으로 바꿉니다.</span>
           )}
           {update.added === 0
             ? update.replaced === 0 && "새 메시지가 없습니다. 이미 저장된 대화와 같은 내용입니다."
-            : `새 메시지 ${update.added.toLocaleString("ko-KR")}개를 추가합니다.${newcomers > 0 ? ` 새로운 이름이 ${newcomers}개 있습니다.` : ""}`}
+            : `새 메시지 ${formatCount(update.added)}개를 추가합니다.${newcomers > 0 ? ` 새로운 이름이 ${newcomers}개 있습니다.` : ""}`}
           {update.overlap === 0 && (
             <span className="mt-1 block text-danger">저장된 대화와 겹치는 메시지가 없습니다. 같은 대화방의 파일인지 확인해 주세요.</span>
           )}
@@ -84,8 +84,8 @@ export function Speakers() {
           취소
         </button>
         <p className="tnum ml-auto text-sm text-ink-3">
-          메시지 {keptMessages.toLocaleString("ko-KR")}개
-          {excludedMessages > 0 && `, 제외 ${excludedMessages.toLocaleString("ko-KR")}개`}
+          메시지 {formatCount(keptMessages)}개
+          {excludedMessages > 0 && `, 제외 ${formatCount(excludedMessages)}개`}
         </p>
       </div>
     </div>

@@ -6,11 +6,6 @@ export const SESSION_GAP_MS = 30 * 60 * 1000;
 /**
  * A reply has to be a reply. Past this gap the next message is a fresh
  * conversation, not a slow answer.
- *
- * v1 had no cap at all: it measured "minutes since the previous message within
- * the same calendar day", so a message 14 hours later counted as an 840-minute
- * reply, and a reply that crossed midnight came out negative and was clamped to
- * zero while still counting toward the average.
  */
 export const REPLY_CAP_MS = 3 * 60 * 60 * 1000;
 
@@ -20,11 +15,11 @@ export interface Sessions {
   count: number;
 }
 
-export function findSessions(view: View, gapMs = SESSION_GAP_MS): Sessions {
+export function findSessions(view: View): Sessions {
   const { idx, corpus } = view;
   const starts: number[] = [];
   for (let k = 0; k < idx.length; k++) {
-    if (k === 0 || corpus.ts[idx[k]] - corpus.ts[idx[k - 1]] > gapMs) starts.push(k);
+    if (k === 0 || corpus.ts[idx[k]] - corpus.ts[idx[k - 1]] > SESSION_GAP_MS) starts.push(k);
   }
   starts.push(idx.length); // sentinel end
   return { start: Uint32Array.from(starts), count: Math.max(0, starts.length - 1) };

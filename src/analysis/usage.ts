@@ -1,5 +1,6 @@
 import { isMedia, messageText, type Corpus } from "../parser";
-import { buildPeriods, periodOf, type Periods } from "./buzz";
+import { buildPeriods, periodAt, type Periods } from "./periods";
+import { closeUp } from "./tokenize";
 import type { View } from "./view";
 
 /** One person's use of a word, with the message it first appeared in. */
@@ -24,7 +25,7 @@ export interface WordUse {
 const EXCERPT = 60;
 
 /** The part of a message around the word, on one line. */
-export function excerpt(text: string, word: string): string {
+function excerpt(text: string, word: string): string {
   const line = text.replace(/\s+/g, " ").trim();
   if (line.length <= EXCERPT) return line;
   const at = Math.max(0, line.toLowerCase().indexOf(word.toLowerCase()));
@@ -46,8 +47,6 @@ export function peopleOf(
       text: excerpt(messageText(corpus, at), word),
     }));
 }
-
-const closeUp = (text: string) => text.replace(/\s+/g, "").toLowerCase();
 
 /**
  * Who used a word, and when. Spacing is ignored on both sides, so `폼미쳤다`
@@ -71,10 +70,7 @@ export function lookupWord(view: View, query: string): { use: WordUse; periods: 
       const user = users.get(speaker);
       if (user === undefined) users.set(speaker, { count: 1, at: i });
       else user.count++;
-      if (periods !== null) {
-        const step = periods.unit === "week" ? 7 : 1;
-        uses[(periodOf(periods.unit, corpus.ts[i]) - periods.keys[0]) / step]++;
-      }
+      if (periods !== null) uses[periodAt(periods, corpus.ts[i])]++;
     }
   }
   return { use: { word, total, uses, people: peopleOf(corpus, users, word) }, periods };

@@ -1,13 +1,13 @@
 import { useEffect } from "react";
-import { Upload } from "./screens/Upload";
-import { Speakers } from "./screens/Speakers";
-import { Report } from "./screens/Report";
-import { Compare } from "./screens/Compare";
 import { BusyOverlay } from "./components/BusyOverlay";
 import { Notice } from "./components/Notice";
+import { Compare } from "./screens/Compare";
+import { Report } from "./screens/Report";
+import { Speakers } from "./screens/Speakers";
+import { Upload } from "./screens/Upload";
 import { useSession } from "./store/session";
 
-export default function App() {
+export function App() {
   const screen = useSession((s) => s.screen);
   const init = useSession((s) => s.init);
   const sync = useSession((s) => s.sync);

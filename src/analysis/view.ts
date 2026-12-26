@@ -28,7 +28,7 @@ export interface Roster {
 }
 
 /** The palette has eight slots; a ninth series folds into "그 외" instead. */
-export const MAX_SERIES = 8;
+const MAX_SERIES = 8;
 
 export function speakerTotals(corpus: Corpus): Uint32Array {
   const total = new Uint32Array(corpus.speakers.length);
@@ -61,19 +61,12 @@ export function buildRoster(corpus: Corpus, excluded: Iterable<number> = []): Ro
 /**
  * The set of messages an analysis pass runs over: inside the date range,
  * authored by a person, and by a person the reader kept.
- *
- * System lines are excluded here and counted separately — v1's CSV path let
- * them through as real speech.
  */
 export interface View {
   corpus: Corpus;
   range: Range;
   /** message indices, ascending */
   idx: Uint32Array;
-  /** system messages inside the range */
-  systemCount: number;
-  /** messages dropped because their author was excluded */
-  excludedCount: number;
 }
 
 export function fullRange(corpus: Corpus): Range {
@@ -81,13 +74,13 @@ export function fullRange(corpus: Corpus): Range {
   return { from: corpus.ts[0], to: corpus.ts[corpus.n - 1] };
 }
 
-/** Index of the first message at or after `ts`. */
-export function lowerBound(ts: Float64Array, n: number, value: number): number {
+/** Offset of the first of `n` ascending values that is at least `value`. */
+export function lowerBound(sorted: ArrayLike<number>, n: number, value: number): number {
   let lo = 0;
   let hi = n;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (ts[mid] < value) lo = mid + 1;
+    if (sorted[mid] < value) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -103,20 +96,11 @@ export function buildView(
 
   const idx = new Uint32Array(end - start);
   let k = 0;
-  let systemCount = 0;
-  let excludedCount = 0;
   for (let i = start; i < end; i++) {
     const s = corpus.speaker[i];
-    if (isSystem(corpus.kind[i]) || s === NO_SPEAKER) {
-      systemCount++;
-      continue;
-    }
-    if (excluded.has(s)) {
-      excludedCount++;
-      continue;
-    }
+    if (isSystem(corpus.kind[i]) || s === NO_SPEAKER || excluded.has(s)) continue;
     idx[k++] = i;
   }
 
-  return { corpus, range, idx: idx.subarray(0, k), systemCount, excludedCount };
+  return { corpus, range, idx: idx.subarray(0, k) };
 }

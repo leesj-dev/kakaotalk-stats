@@ -1,12 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-/**
- * Element width, observed rather than measured off `window`.
- *
- * v1 had eight separate unthrottled `window.addEventListener("resize")`
- * handlers each calling `setState(window.innerWidth)`, so dragging a window edge
- * re-rendered every chart on every frame.
- */
+/** Element width, observed rather than measured off `window`. */
 export function useMeasure<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);

@@ -1,6 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Report, YearsReport } from "../analysis";
-import { REPORT_SCHEMA } from "../analysis";
+import { REPORT_SCHEMA, type Report, type YearsReport } from "../analysis";
 import { NOUNS_SCHEMA, packNouns, restoreNouns, type PackedNouns } from "../analysis/nouns";
 import { classify, NO_SPEAKER, PARSER_SCHEMA, presentSpeakers, type Corpus, type SourceFormat } from "../parser";
 
@@ -8,7 +7,7 @@ import { classify, NO_SPEAKER, PARSER_SCHEMA, presentSpeakers, type Corpus, type
  * Everything stays on the device. This is the only place anything is written,
  * and `clearAll()` is wired to a visible control so it can be taken back.
  */
-export interface RoomMeta {
+interface StoredRoom {
   roomId: string;
   roomName: string;
   format: SourceFormat;
@@ -17,23 +16,25 @@ export interface RoomMeta {
   firstTs: number;
   lastTs: number;
   savedAt: number;
-  bytes: number;
   /** speaker indices the reader left out of the analysis */
   excluded: number[];
-  /** true when the browser would not store it; it is gone on reload */
-  unsaved?: boolean;
-  /** the parser that read it; absent in rooms saved before that was kept */
-  parser?: number;
+  /** the parser that read it */
+  parser: number;
   /** its files are stored too, so a newer parser can read them again */
-  rereadable?: boolean;
-  /** new whenever its messages are written; absent in rooms saved before that was kept */
-  revision?: string;
-  /** read by an older parser and only the reader has the files; set when listed */
-  outdated?: boolean;
+  rereadable: boolean;
+  /** new whenever its messages are written */
+  revision: string;
+}
+
+export interface RoomMeta extends StoredRoom {
+  /** true when the browser would not store it; it is gone on reload */
+  unsaved: boolean;
+  /** read by an older parser and only the reader has the files */
+  outdated: boolean;
 }
 
 /** One exported file as it was, gzipped. */
-export interface PackedFile {
+interface PackedFile {
   gz: Uint8Array;
   /** only when the reader picked it over detection */
   format?: SourceFormat;
@@ -52,7 +53,6 @@ export interface Origin {
  * the other. Null for a room that was never written.
  */
 export type Revision = string | null;
-const revisionIn = (meta: RoomMeta): string => meta.revision ?? "";
 const newRevision = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 /** The room was deleted, or given other messages, since this copy of it was read. */
@@ -63,9 +63,10 @@ export class RoomChangedError extends Error {
   }
 }
 
-const outdated = (meta: RoomMeta) => (meta.parser ?? 0) < PARSER_SCHEMA && meta.rereadable !== true;
-
-/** The corpus as stored: typed arrays clone natively, the text blob is gzipped. */
+/**
+ * The corpus as stored: typed arrays clone natively, the text blob is gzipped.
+ * What kind a message is follows from its text, so it is worked out on loading.
+ */
 interface StoredCorpus {
   roomId: string;
   roomName: string;
@@ -74,16 +75,14 @@ interface StoredCorpus {
   n: number;
   ts: Float64Array;
   speaker: Uint16Array;
-  kind: Uint8Array;
   textOff: Uint32Array;
   textGz: Uint8Array | null;
   textRaw: string | null;
   skippedLines: number;
-  /** absent in rooms saved before V3; `schema` because a new build may read words differently */
-  nouns?: { schema: number; packed: PackedNouns };
-  /** both absent in rooms saved before they were kept */
-  parser?: number;
-  files?: PackedFile[] | null;
+  /** null until the analyser has read it; `schema` because a new build may read words differently */
+  nouns: { schema: number; packed: PackedNouns } | null;
+  parser: number;
+  files: PackedFile[] | null;
 }
 
 /** A report is only as current as everything it was worked out from. */
@@ -91,7 +90,7 @@ const REPORT_VERSION = [PARSER_SCHEMA, NOUNS_SCHEMA, REPORT_SCHEMA].join(".");
 
 function storedNouns(corpus: Corpus): StoredCorpus["nouns"] {
   const packed = packNouns(corpus);
-  return packed === null ? undefined : { schema: NOUNS_SCHEMA, packed };
+  return packed === null ? null : { schema: NOUNS_SCHEMA, packed };
 }
 
 /**
@@ -101,8 +100,7 @@ function storedNouns(corpus: Corpus): StoredCorpus["nouns"] {
  */
 interface StoredReport {
   roomId: string;
-  /** a bare number in rooms saved before it covered the parser and the nouns */
-  schema: string | number;
+  schema: string;
   excluded: number[];
   report: Report;
   /** its two latest years compared; replaced along with the report it goes with */
@@ -110,26 +108,23 @@ interface StoredReport {
 }
 
 interface Schema extends DBSchema {
-  rooms: { key: string; value: RoomMeta };
+  rooms: { key: string; value: StoredRoom };
   corpora: { key: string; value: StoredCorpus };
   reports: { key: string; value: StoredReport };
 }
 
+const STORES = ["rooms", "corpora", "reports"] as const;
 const DB_NAME = "kakaotalk-stats";
-const DB_VERSION = 2;
+/** Raised when what is stored changes shape. The old rooms are dropped, not converted. */
+const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBPDatabase<Schema>> | null = null;
 
 function db(): Promise<IDBPDatabase<Schema>> {
   dbPromise ??= openDB<Schema>(DB_NAME, DB_VERSION, {
-    upgrade(database, oldVersion) {
-      if (oldVersion < 1) {
-        database.createObjectStore("rooms", { keyPath: "roomId" });
-        database.createObjectStore("corpora", { keyPath: "roomId" });
-      }
-      if (oldVersion < 2) {
-        database.createObjectStore("reports", { keyPath: "roomId" });
-      }
+    upgrade(database) {
+      for (const name of [...database.objectStoreNames]) database.deleteObjectStore(name);
+      for (const name of STORES) database.createObjectStore(name, { keyPath: "roomId" });
     },
     // A newer build in another tab wants to upgrade; the next call opens again.
     blocking(_current, _blocked, event) {
@@ -167,9 +162,9 @@ export function unpackFiles(files: PackedFile[]) {
   return Promise.all(files.map(async ({ gz, format }) => ({ buffer: await gunzip(gz).arrayBuffer(), format })));
 }
 
-export function metaOf(corpus: Corpus, origin: Origin, excluded: number[], textBytes = 0): RoomMeta {
+function roomOf(corpus: Corpus, origin: Origin, excluded: number[]): StoredRoom {
   const present = presentSpeakers(corpus);
-  const meta: RoomMeta = {
+  return {
     roomId: corpus.roomId,
     roomName: corpus.roomName,
     format: corpus.format,
@@ -179,12 +174,23 @@ export function metaOf(corpus: Corpus, origin: Origin, excluded: number[], textB
     lastTs: corpus.n === 0 ? 0 : corpus.ts[corpus.n - 1],
     savedAt: Date.now(),
     excluded,
-    bytes: corpus.ts.byteLength + corpus.speaker.byteLength + corpus.kind.byteLength + corpus.textOff.byteLength + textBytes,
     parser: origin.parser,
     rereadable: origin.files !== null,
+    revision: newRevision(),
   };
-  return { ...meta, outdated: outdated(meta) };
 }
+
+const listed = (room: StoredRoom): RoomMeta => ({
+  ...room,
+  unsaved: false,
+  outdated: room.parser < PARSER_SCHEMA && !room.rereadable,
+});
+
+/** How a room the browser would not store is listed. */
+export const unsavedRoom = (corpus: Corpus, origin: Origin, excluded: number[]): RoomMeta => ({
+  ...listed(roomOf(corpus, origin, excluded)),
+  unsaved: true,
+});
 
 /**
  * Write a room and its analysis, or neither: a room that is said not to be
@@ -204,7 +210,7 @@ export async function saveRoom(
   // Message bodies are ~80% of the payload and gzip to roughly a quarter, which
   // is the difference between comfortably inside the storage quota and not.
   const textGz = hasCompression ? await gzip(new TextEncoder().encode(corpus.text)) : null;
-  const stored: StoredCorpus = {
+  const stored: Omit<StoredCorpus, keyof Origin> = {
     roomId: corpus.roomId,
     roomName: corpus.roomName,
     format: corpus.format,
@@ -212,35 +218,32 @@ export async function saveRoom(
     n: corpus.n,
     ts: corpus.ts,
     speaker: corpus.speaker,
-    kind: corpus.kind,
     textOff: corpus.textOff,
     textGz,
     textRaw: textGz === null ? corpus.text : null,
     skippedLines: corpus.skippedLines,
     nouns: storedNouns(corpus),
   };
-  const textBytes = textGz?.byteLength ?? corpus.text.length * 2;
 
   const database = await db();
   const write = async (from: Origin) => {
-    const fileBytes = from.files?.reduce((sum, file) => sum + file.gz.byteLength, 0) ?? 0;
-    const meta = { ...metaOf(corpus, from, excluded, textBytes + fileBytes), revision: newRevision() };
-    const tx = database.transaction(["rooms", "corpora", "reports"], "readwrite");
+    const room = roomOf(corpus, from, excluded);
+    const tx = database.transaction(STORES, "readwrite");
     if (basis !== null) {
       const current = await tx.objectStore("rooms").get(corpus.roomId);
-      if (current === undefined || revisionIn(current) !== basis) throw new RoomChangedError();
+      if (current?.revision !== basis) throw new RoomChangedError();
     }
     if (!wanted()) return null;
     // Whatever analysis was there is of another selection of people.
     const reports = tx.objectStore("reports");
     const kept = report === null ? reports.delete(corpus.roomId) : reports.put(storedReport(report));
     await Promise.all([
-      tx.objectStore("rooms").put(meta),
-      tx.objectStore("corpora").put({ ...stored, parser: from.parser, files: from.files }),
+      tx.objectStore("rooms").put(room),
+      tx.objectStore("corpora").put({ ...stored, ...from }),
       kept,
       tx.done,
     ]);
-    return meta;
+    return listed(room);
   };
 
   if (origin.files === null) return write(origin);
@@ -255,7 +258,7 @@ export async function saveRoom(
 export async function saveSelection(roomId: string, excluded: number[], report: Report | null, basis: Revision): Promise<void> {
   const tx = (await db()).transaction(["rooms", "reports"], "readwrite");
   const meta = await tx.objectStore("rooms").get(roomId);
-  if (meta === undefined || revisionIn(meta) !== basis) throw new RoomChangedError();
+  if (meta === undefined || meta.revision !== basis) throw new RoomChangedError();
   const reports = tx.objectStore("reports");
   await Promise.all([
     tx.objectStore("rooms").put({ ...meta, excluded, savedAt: Date.now() }),
@@ -267,7 +270,7 @@ export async function saveSelection(roomId: string, excluded: number[], report: 
 /** The writing now on disk; null when the room is not there. */
 export async function revisionOf(roomId: string): Promise<Revision> {
   const meta = await (await db()).get("rooms", roomId);
-  return meta === undefined ? null : revisionIn(meta);
+  return meta?.revision ?? null;
 }
 
 /** Keep the nouns of a room that was saved without them, and touch nothing else. */
@@ -276,15 +279,15 @@ export async function saveNouns(corpus: Corpus, basis: Revision): Promise<void> 
   const tx = (await db()).transaction(["rooms", "corpora"], "readwrite");
   const [meta, stored] = await Promise.all([tx.objectStore("rooms").get(corpus.roomId), tx.objectStore("corpora").get(corpus.roomId)]);
   // They are kept by message index, so they belong to these messages only.
-  if (meta !== undefined && stored !== undefined && revisionIn(meta) === basis) await tx.objectStore("corpora").put({ ...stored, nouns });
+  if (stored !== undefined && meta?.revision === basis) await tx.objectStore("corpora").put({ ...stored, nouns });
   await tx.done;
 }
 
-export interface LoadedRoom {
+interface LoadedRoom {
   corpus: Corpus;
   origin: Origin;
   excluded: number[];
-  revision: Revision;
+  revision: string;
 }
 
 export async function loadCorpus(roomId: string): Promise<LoadedRoom | null> {
@@ -295,15 +298,8 @@ export async function loadCorpus(roomId: string): Promise<LoadedRoom | null> {
 
   const text = stored.textGz !== null ? await gunzip(stored.textGz).text() : (stored.textRaw ?? "");
 
-  // A room saved by an earlier build carries that build's idea of what a photo
-  // or a notice is, so the kinds are worked out again.
-  const kind = stored.kind.map((_, i) => {
-    const speaker = stored.speaker[i];
-    return classify(
-      text.slice(stored.textOff[i], stored.textOff[i + 1]),
-      speaker === NO_SPEAKER ? null : stored.speakers[speaker],
-    );
-  });
+  const kind = Uint8Array.from(stored.speaker, (speaker, i) =>
+    classify(text.slice(stored.textOff[i], stored.textOff[i + 1]), speaker === NO_SPEAKER ? null : stored.speakers[speaker]));
 
   const corpus: Corpus = {
     roomId: stored.roomId,
@@ -319,7 +315,7 @@ export async function loadCorpus(roomId: string): Promise<LoadedRoom | null> {
     skippedLines: stored.skippedLines,
   };
   if (stored.nouns?.schema === NOUNS_SCHEMA) restoreNouns(corpus, stored.nouns.packed);
-  return { corpus, origin: { parser: stored.parser ?? 0, files: stored.files ?? null }, excluded: meta.excluded ?? [], revision: revisionIn(meta) };
+  return { corpus, origin: { parser: stored.parser, files: stored.files }, excluded: meta.excluded, revision: meta.revision };
 }
 
 /**
@@ -331,7 +327,7 @@ export async function saveReport(report: Report, basis: Revision): Promise<void>
   const tx = (await db()).transaction(["rooms", "reports"], "readwrite");
   // The room may have been deleted or changed while this was being worked out.
   const meta = await tx.objectStore("rooms").get(report.roomId);
-  if (meta !== undefined && revisionIn(meta) === basis) {
+  if (meta?.revision === basis) {
     await tx.objectStore("reports").put(storedReport(report));
   }
   await tx.done;
@@ -357,7 +353,7 @@ export async function saveYears(roomId: string, excluded: number[], years: Years
   const tx = (await db()).transaction(["rooms", "reports"], "readwrite");
   const reports = tx.objectStore("reports");
   const [meta, stored] = await Promise.all([tx.objectStore("rooms").get(roomId), reports.get(roomId)]);
-  if (meta !== undefined && revisionIn(meta) === basis && fits(stored, excluded)) await reports.put({ ...stored, years });
+  if (meta?.revision === basis && fits(stored, excluded)) await reports.put({ ...stored, years });
   await tx.done;
 }
 
@@ -368,22 +364,17 @@ export async function loadYears(roomId: string, excluded: number[]): Promise<Yea
 
 export async function listRooms(): Promise<RoomMeta[]> {
   const rooms = await (await db()).getAll("rooms");
-  return rooms.map((room) => ({ ...room, outdated: outdated(room) })).sort((a, b) => b.savedAt - a.savedAt);
+  return rooms.map(listed).sort((a, b) => b.savedAt - a.savedAt);
 }
 
 export async function deleteRoom(roomId: string): Promise<void> {
   const database = await db();
-  const tx = database.transaction(["rooms", "corpora", "reports"], "readwrite");
-  await Promise.all([
-    tx.objectStore("rooms").delete(roomId),
-    tx.objectStore("corpora").delete(roomId),
-    tx.objectStore("reports").delete(roomId),
-    tx.done,
-  ]);
+  const tx = database.transaction(STORES, "readwrite");
+  await Promise.all([...STORES.map((name) => tx.objectStore(name).delete(roomId)), tx.done]);
 }
 
 export async function clearAll(): Promise<void> {
   const database = await db();
-  const tx = database.transaction(["rooms", "corpora", "reports"], "readwrite");
-  await Promise.all([tx.objectStore("rooms").clear(), tx.objectStore("corpora").clear(), tx.objectStore("reports").clear(), tx.done]);
+  const tx = database.transaction(STORES, "readwrite");
+  await Promise.all([...STORES.map((name) => tx.objectStore(name).clear()), tx.done]);
 }

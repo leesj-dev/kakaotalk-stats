@@ -1,5 +1,5 @@
-import { useMeasure } from "./useMeasure";
 import { TipRows, Tooltip } from "./Tooltip";
+import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
 export interface Column {
@@ -11,7 +11,7 @@ export interface Column {
   detail?: Array<{ label: string; value: string; color?: string }>;
 }
 
-export interface ColumnChartProps {
+interface ColumnChartProps {
   data: Column[];
   format: (value: number) => string;
   /** Marked with a hairline and labelled — e.g. the overall average. */
@@ -27,9 +27,8 @@ export interface ColumnChartProps {
 /**
  * Vertical bars over a small category axis: weekdays, run lengths, hour buckets.
  *
- * One value axis only. When two measures need showing they get two charts —
- * v1's reply panel put a 0–12 score on the left and a 0–600 count on the right,
- * which invents a correlation the data does not contain.
+ * One value axis only: two measures sharing a chart suggest a correlation the
+ * data does not contain, so they get two charts.
  */
 export function ColumnChart({
   data,
@@ -41,14 +40,12 @@ export function ColumnChart({
   labelFor,
 }: ColumnChartProps) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
 
-  const padLeft = 0;
   const padBottom = 26;
   const plotHeight = height - padBottom;
   const max = Math.max(1, ...data.map((d) => d.value).filter(Number.isFinite), reference?.value ?? 0);
-  const innerWidth = Math.max(0, width - padLeft);
-  const slot = data.length === 0 ? 0 : innerWidth / data.length;
+  const slot = data.length === 0 ? 0 : width / data.length;
   const barWidth = Math.max(4, slot - Math.min(6, slot * 0.2));
 
   return (
@@ -58,7 +55,7 @@ export function ColumnChart({
         {[0.25, 0.5, 0.75, 1].map((t) => (
           <line
             key={t}
-            x1={padLeft}
+            x1={0}
             x2={width}
             y1={plotHeight - plotHeight * t}
             y2={plotHeight - plotHeight * t}
@@ -70,7 +67,7 @@ export function ColumnChart({
         {reference !== undefined && (
           <>
             <line
-              x1={padLeft}
+              x1={0}
               x2={width}
               y1={plotHeight - (reference.value / max) * plotHeight}
               y2={plotHeight - (reference.value / max) * plotHeight}
@@ -80,14 +77,14 @@ export function ColumnChart({
             {/* Backed with the surface colour so the label stays legible where
                 it crosses a bar, rather than sitting on top of one. */}
             <rect
-              x={padLeft + 1}
+              x={1}
               y={plotHeight - (reference.value / max) * plotHeight - 18}
               width={reference.label.length * 12 + 8}
               height={16}
               fill="var(--c-paper)"
             />
             <text
-              x={padLeft + 5}
+              x={5}
               y={plotHeight - (reference.value / max) * plotHeight - 4}
               fontSize={12}
               fill="var(--c-ink)"
@@ -99,22 +96,19 @@ export function ColumnChart({
 
         {data.map((d, i) => {
           const barHeight = Number.isFinite(d.value) ? (d.value / max) * plotHeight : 0;
-          const x = padLeft + i * slot + (slot - barWidth) / 2;
+          const x = i * slot + (slot - barWidth) / 2;
           return (
             <g key={d.key}>
               {/* hit target spans the whole slot so it clears 24px */}
               <rect
-                x={padLeft + i * slot}
+                x={i * slot}
                 y={0}
                 width={slot}
                 height={plotHeight}
                 fill="transparent"
                 onMouseEnter={(e) => {
-                  const box = ref.current?.getBoundingClientRect();
-                  if (box === undefined) return;
                   show(
-                    e.clientX - box.left,
-                    e.clientY - box.top,
+                    e,
                     <TipRows
                       heading={labelFor?.(d.key) ?? d.label ?? d.key}
                       rows={Number.isFinite(d.value) ? [{ label: "값", value: format(d.value) }, ...(d.detail ?? [])] : [{ label: "자료 부족", value: "" }]}
@@ -133,7 +127,7 @@ export function ColumnChart({
                 className="pointer-events-none"
               />
               <text
-                x={padLeft + i * slot + slot / 2}
+                x={i * slot + slot / 2}
                 y={height - 7}
                 fontSize={13}
                 fill="var(--c-ink-3)"
@@ -147,7 +141,7 @@ export function ColumnChart({
         })}
 
         <line
-          x1={padLeft}
+          x1={0}
           x2={width}
           y1={plotHeight}
           y2={plotHeight}

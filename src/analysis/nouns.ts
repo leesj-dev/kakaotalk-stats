@@ -1,6 +1,7 @@
 import { isMedia, messageText, type Corpus } from "../parser";
 import { plainEndings } from "./endings";
-import { normalizeForTokens, type Tokenizer, type TokenizerMode } from "./tokenize";
+import { sameInitial, syllableIndex } from "./hangul";
+import { closeUp, normalizeForTokens, type NounReader, type Tokenizer, type TokenizerMode } from "./tokenize";
 import type { View } from "./view";
 
 /**
@@ -22,7 +23,7 @@ export interface NounIndex {
 }
 
 /** Bumped when the analyser would read the same message differently; until then saved nouns stay good. */
-export const NOUNS_SCHEMA = 13;
+export const NOUNS_SCHEMA = 1;
 
 /** The index as stored: each distinct noun once, messages as offsets into ids. */
 export interface PackedNouns {
@@ -50,13 +51,13 @@ export function nounIndexOf(corpus: Corpus, mode: TokenizerMode, findWords: () =
   } else if (index.excluded !== excluded) {
     const words = findWords();
     const [had, has] = [new Set(index.words), new Set(words)];
-    const changed = [...words.filter((w) => !had.has(w)), ...index.words.filter((w) => !has.has(w))].map(bare).filter((w) => w !== "");
+    const changed = [...words.filter((w) => !had.has(w)), ...index.words.filter((w) => !has.has(w))].map(closeUp).filter((w) => w !== "");
     if (changed.length > 0) {
       const touched = new RegExp(changed.map(inflected).join("|"));
       for (let i = 0; i < corpus.n; i++) {
         if (index.lists[i] === undefined) continue;
         const text = messageText(corpus, i);
-        if (touched.test(bare(text)) || touched.test(bare(plainEndings(normalizeForTokens(text))))) index.lists[i] = undefined;
+        if (touched.test(closeUp(text)) || touched.test(closeUp(plainEndings(normalizeForTokens(text))))) index.lists[i] = undefined;
       }
     }
     index.words = words;
@@ -68,22 +69,21 @@ export function nounIndexOf(corpus: Corpus, mode: TokenizerMode, findWords: () =
 /** Whether any of this room has been read, here or before it was saved. */
 export const hasNouns = (corpus: Corpus): boolean => indexes.has(corpus);
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
  * A word as it may be written. Taught 물리, the analyser also finds it in 물린다 and
  * 물렸다, so the last syllable counts as any that starts with the same consonant.
  */
 function inflected(word: string): string {
-  const last = word.charCodeAt(word.length - 1) - 0xac00;
-  const head = word.slice(0, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  if (last < 0 || last > 11171) return head + word.slice(-1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const first = 0xac00 + Math.floor(last / 588) * 588;
-  return `${head}[${String.fromCharCode(first)}-${String.fromCharCode(first + 587)}]`;
+  const last = syllableIndex(word.slice(-1));
+  const head = escapeRegExp(word.slice(0, -1));
+  if (last < 0) return head + escapeRegExp(word.slice(-1));
+  return `${head}[${sameInitial(last).join("-")}]`;
 }
 
-const bare = (text: string) => text.replace(/\s+/g, "").toLowerCase();
-
 /** A tokenizer that answers from the index and fills its holes. */
-export function indexedNouns(index: NounIndex, tokenizer: Tokenizer) {
+export function indexedNouns(index: NounIndex, tokenizer: Tokenizer): NounReader {
   return {
     mode: index.mode,
     nouns: (text: string, i: number) => (index.lists[i] ??= tokenizer.nouns(text)),

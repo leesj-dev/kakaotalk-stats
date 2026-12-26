@@ -1,30 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { buildCorpus, parseWithFormat, type Corpus } from "../src/parser";
 import {
   analyzeNetwork,
-  analyzeTime,
   analyzeReplies,
+  analyzeTime,
   buildReport,
   buildRoster,
   buildView,
   collectReplies,
   createRuleTokenizer,
   createTokenizer,
-  formatDuration,
-  formatReplyTime,
+  dayIndex,
+  DIST_BINS,
   fullRange,
   normalizeForTokens,
+  quantileSorted,
   REPLY_CAP_MS,
   replyAxis,
-  DIST_BINS,
-  spread,
   ruleStripJosa,
+  spread,
   weekdayOf,
-  dayIndex,
-  rollingMedian,
-  quantileSorted,
 } from "../src/analysis";
+import { formatDuration, formatReplyTime } from "../src/format";
+import { buildCorpus, isSystem, parseWithFormat, type Corpus } from "../src/parser";
 import { ANDROID } from "./fixtures";
+import { corpusOf } from "./helpers";
 
 /** Build a corpus from `HH:MM speaker: text` lines on a chosen day. */
 function synth(lines: string[], startDay = "2024-03-04"): Corpus {
@@ -33,23 +32,17 @@ function synth(lines: string[], startDay = "2024-03-04"): Corpus {
     const [stamp, rest] = [line.slice(0, 5), line.slice(6)];
     const [hh, mm] = stamp.split(":").map(Number);
     const at = rest.indexOf(": ");
-    const dayOffset = Number(rest.slice(0, 0)) || 0;
     return {
-      ts: new Date(y, m - 1, d + dayOffset, hh, mm, 0).getTime(),
+      ts: new Date(y, m - 1, d, hh, mm, 0).getTime(),
       speaker: rest.slice(0, at),
       text: rest.slice(at + 2),
     };
   });
-  return buildCorpus(
-    [{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-    { roomId: "t", roomName: "t" },
-  );
+  return corpusOf(messages);
 }
 
 describe("date helpers", () => {
   it("puts 월요일 at index 0", () => {
-    // v1 read weekday rows out of Object.values(), which is Sunday-first, then
-    // labelled row 0 "월" — every row was showing the previous day.
     const monday = dayIndex(new Date(2024, 2, 4).getTime()); // 2024-03-04 is a Monday
     expect(weekdayOf(monday)).toBe(0);
     expect(weekdayOf(monday + 5)).toBe(5); // 토
@@ -60,48 +53,25 @@ describe("date helpers", () => {
 describe("reply speed", () => {
   it("measures the real gap, not minute-of-day", () => {
     const corpus = synth(["23:58 가온: 자러간다"]);
-    const next = buildCorpus(
-      [
-        {
-          format: "android",
-          roomName: "t",
-          savedAt: null,
-          messages: [
-            { ts: new Date(2024, 2, 4, 23, 58, 0).getTime(), speaker: "가온", text: "자러간다" },
-            { ts: new Date(2024, 2, 5, 0, 3, 0).getTime(), speaker: "나린", text: "잘자" },
-          ],
-          skippedLines: 0,
-        },
-      ],
-      { roomId: "t", roomName: "t" },
-    );
+    const next = corpusOf([
+      { ts: new Date(2024, 2, 4, 23, 58, 0).getTime(), speaker: "가온", text: "자러간다" },
+      { ts: new Date(2024, 2, 5, 0, 3, 0).getTime(), speaker: "나린", text: "잘자" },
+    ]);
     expect(corpus.n).toBe(1);
 
     const view = buildView(next, fullRange(next));
     const events = collectReplies(view);
     expect(events.n).toBe(1);
-    // v1: 3 (min-of-day) − 1438 = −1435 → clamped to 0 but still counted.
     expect(events.gapMs[0]).toBe(5 * 60 * 1000);
   });
 
   it("does not count a message after a long silence as a reply", () => {
-    const corpus = buildCorpus(
-      [
-        {
-          format: "android",
-          roomName: "t",
-          savedAt: null,
-          messages: [
-            { ts: new Date(2024, 2, 4, 9, 0, 0).getTime(), speaker: "가온", text: "안녕" },
-            { ts: new Date(2024, 2, 4, 18, 0, 0).getTime(), speaker: "나린", text: "이제 봤네" },
-          ],
-          skippedLines: 0,
-        },
-      ],
-      { roomId: "t", roomName: "t" },
-    );
+    const corpus = corpusOf([
+      { ts: new Date(2024, 2, 4, 9, 0, 0).getTime(), speaker: "가온", text: "안녕" },
+      { ts: new Date(2024, 2, 4, 18, 0, 0).getTime(), speaker: "나린", text: "이제 봤네" },
+    ]);
     const events = collectReplies(buildView(corpus, fullRange(corpus)));
-    // 9 hours later is not an answer. v1 recorded it as a 540-minute reply.
+    // 9 hours later is not an answer.
     expect(events.n).toBe(0);
     expect(REPLY_CAP_MS).toBe(3 * 60 * 60 * 1000);
   });
@@ -121,20 +91,16 @@ describe("reply speed", () => {
     t += 2.5 * 60 * 60 * 1000;
     messages.push({ ts: t, speaker: "나린", text: "안자" });
 
-    const corpus = buildCorpus(
-      [{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    const corpus = corpusOf(messages);
     const view = buildView(corpus, fullRange(corpus));
     const events = collectReplies(view);
     const report = analyzeReplies(view, events, corpus.speakers.length);
-    const narin = report.perSpeaker[corpus.speakers.indexOf("나린")];
+    const narin = report.bySpeaker[corpus.speakers.indexOf("나린")];
 
     expect(narin.median).toBe(10_000);
 
     // The mean over the same events is minutes, not seconds — one 2.5-hour
-    // outlier in 41 replies drags it up by more than 20×. v1 charted exactly
-    // this mean, per day, which is why its reply-speed panel was a hairball.
+    // outlier in 41 replies drags it up by more than 20×.
     const gaps = [...events.gapMs].filter((_, i) => events.responder[i] === corpus.speakers.indexOf("나린"));
     const meanMs = gaps.reduce((a, b) => a + b, 0) / gaps.length;
     expect(meanMs).toBeGreaterThan(narin.median * 20);
@@ -174,10 +140,7 @@ describe("time", () => {
       }
     }
 
-    const corpus = buildCorpus(
-      [{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    const corpus = corpusOf(messages);
     const time = analyzeTime(buildView(corpus, fullRange(corpus)), 1);
 
     expect(time.byWeekday[0]).toBe(9); // 월 total
@@ -193,10 +156,7 @@ describe("time", () => {
     for (const day of [0, 1, 2, 10]) {
       messages.push({ ts: new Date(2024, 2, 4 + day, 12).getTime(), speaker: "가온", text: "x" });
     }
-    const corpus = buildCorpus(
-      [{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    const corpus = corpusOf(messages);
     const time = analyzeTime(buildView(corpus, fullRange(corpus)), 1);
 
     expect(time.activeDays).toBe(4);
@@ -225,10 +185,7 @@ describe("relationship network", () => {
       say("다솜");
     }
 
-    const corpus = buildCorpus(
-      [{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    const corpus = corpusOf(messages);
     const view = buildView(corpus, fullRange(corpus));
     const net = analyzeNetwork(collectReplies(view), corpus.speakers.length);
 
@@ -245,7 +202,7 @@ describe("relationship network", () => {
 
     expect(narinDasom.mutual).toBeGreaterThan(0);
     // Raw counts would put 가온 on top of every pair; observed/expected does not.
-    expect(narinDasom.oe).toBeGreaterThan(gaonNarin.oe);
+    expect(narinDasom.ratio).toBeGreaterThan(gaonNarin.ratio);
     expect(net.pairs[0]).toBe(narinDasom);
   });
 
@@ -253,7 +210,7 @@ describe("relationship network", () => {
     const corpus = synth(["09:00 가온: 안녕", "09:01 나린: 안녕", "09:02 가온: 밥", "09:03 나린: 응"]);
     const { pairs } = analyzeNetwork(collectReplies(buildView(corpus, fullRange(corpus))), 2);
     expect(pairs).toHaveLength(1);
-    expect(pairs[0].oe).toBeCloseTo(1);
+    expect(pairs[0].ratio).toBeCloseTo(1);
   });
 
   it("does not put every pair above chance in a room of three taking turns", () => {
@@ -261,13 +218,12 @@ describe("relationship network", () => {
     const corpus = synth(Array.from({ length: 48 }, (_, i) => `09:${String(i).padStart(2, "0")} ${order[i % 6]}: 말`));
     const { pairs } = analyzeNetwork(collectReplies(buildView(corpus, fullRange(corpus))), 3);
     expect(pairs).toHaveLength(3);
-    for (const p of pairs) expect(Math.abs(p.oe - 1)).toBeLessThan(0.15);
+    for (const p of pairs) expect(Math.abs(p.ratio - 1)).toBeLessThan(0.15);
   });
 });
 
 describe("tokenizer", () => {
   it("strips KakaoTalk's own anonymiser tokens", () => {
-    // v1 counted "#@이름#가" as a keyword.
     expect(normalizeForTokens("#@이름#가 왔어").trim()).toBe("가 왔어");
     expect(normalizeForTokens("ㅋㅋㅋ 진짜").trim()).toBe("진짜");
     expect(normalizeForTokens("https://a.b/c 봐봐").trim()).toBe("봐봐");
@@ -322,10 +278,7 @@ describe("minute-resolution exports", () => {
       }
       messages.push({ ts: minute + 4 * 60_000, speaker: "다솜", text: "미안 이제 봄" });
     }
-    return buildCorpus(
-      [{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    return corpusOf(messages);
   }
 
   it("reports the source resolution and refuses to call a 0 gap '0초'", () => {
@@ -335,7 +288,7 @@ describe("minute-resolution exports", () => {
 
     expect(report.resolutionMs).toBe(60_000);
     expect(report.overallMedian).toBe(0);
-    // v1 would have printed "0초", which is a claim the file cannot support.
+    // "0초" would be a claim the file cannot support.
     expect(formatReplyTime(0, report.resolutionMs)).toBe("1분 미만");
     expect(report.medianResolvable).toBe(false);
   });
@@ -345,7 +298,7 @@ describe("minute-resolution exports", () => {
     const view = buildView(corpus, fullRange(corpus));
     const report = analyzeReplies(view, collectReplies(view), corpus.speakers.length);
 
-    const of = (name: string) => report.perSpeaker[corpus.speakers.indexOf(name)];
+    const of = (name: string) => report.bySpeaker[corpus.speakers.indexOf(name)];
     // All three medians are 0 — the chart that ranks on medians shows three
     // identical rows, which is exactly the bug being fixed here.
     expect(of("나린").median).toBe(0);
@@ -358,7 +311,7 @@ describe("minute-resolution exports", () => {
   });
 
   it("places a zero gap on the axis instead of clamping it to the floor", () => {
-    const axis = replyAxis(60_000, REPLY_CAP_MS);
+    const axis = replyAxis(60_000);
     // A plain log axis cannot express 0 at all; this one puts it at the origin
     // and still separates it from a one-minute gap.
     expect(axis.to(0)).toBe(0);
@@ -383,10 +336,7 @@ describe("excluding speakers", () => {
       messages.push({ ts: base + i * 120_000, speaker: "가온", text: "안녕 친구" });
       messages.push({ ts: base + i * 120_000 + 30_000, speaker: "뉴스봇", text: "속보 뉴스 전달" });
     }
-    return buildCorpus(
-      [{ format: "csv", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    return corpusOf(messages, "csv");
   }
 
   it("keeps an excluded speaker out of every count", () => {
@@ -415,10 +365,7 @@ describe("emoji", () => {
       { ts: base + 60_000, speaker: "나린", text: "✅️ 확인" },
       { ts: base + 120_000, speaker: "가온", text: "✅️ 또 확인" },
     ];
-    const corpus = buildCorpus(
-      [{ format: "csv", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    const corpus = corpusOf(messages, "csv");
 
     const tokenizer = createRuleTokenizer();
     const report = buildReport(corpus, { tokenizer });
@@ -435,13 +382,6 @@ describe("stats", () => {
     expect(quantileSorted([1, 2, 3, 4], 0.5)).toBe(2.5);
     expect(quantileSorted([1, 2, 3], 0.5)).toBe(2);
     expect(quantileSorted([], 0.5)).toBeNaN();
-  });
-
-  it("smooths with a centred rolling median", () => {
-    const noisy = [1, 100, 1, 1, 100, 1, 1];
-    const smoothed = rollingMedian(noisy, 1);
-    expect(smoothed.every((v) => v <= 100)).toBe(true);
-    expect(smoothed[3]).toBe(1);
   });
 });
 
@@ -465,8 +405,9 @@ describe("full report", () => {
 
   it("excludes system lines from the message count", () => {
     const report = buildReport(corpus);
-    expect(report.overview.messages).toBe(corpus.n - report.media.system);
-    expect(report.media.system).toBeGreaterThan(0);
+    const notices = corpus.kind.filter(isSystem).length;
+    expect(report.overview.messages).toBe(corpus.n - notices);
+    expect(notices).toBeGreaterThan(0);
   });
 
   it("counts media placeholders as media, not as words", () => {
@@ -490,10 +431,7 @@ describe("titles measure what they say", () => {
     const base = new Date(2024, 2, 4, 9, 0, 0).getTime();
     const messages = lines.map(([speaker, text], i) => ({ ts: base + i * 60_000, speaker, text }));
     return buildReport(
-      buildCorpus([{ format: "csv", roomName: "t", savedAt: null, messages, skippedLines: 0 }], {
-        roomId: "t",
-        roomName: "t",
-      }),
+      corpusOf(messages, "csv"),
       { tokenizer: createRuleTokenizer() },
     );
   }

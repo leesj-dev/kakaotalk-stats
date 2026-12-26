@@ -1,15 +1,14 @@
-import { DIST_BINS, formatDuration, replyAxis } from "../analysis";
+import { DIST_BINS, replyAxis } from "../analysis";
+import { formatDuration } from "../format";
+import { gapTicks } from "./scale";
 import { useMeasure } from "./useMeasure";
 
-export interface RidgeDatum {
+interface RidgeDatum {
   key: string;
   label: string;
   color: string;
   density: Float64Array;
-  count: number;
 }
-
-const CANDIDATE_TICKS = [10_000, 60_000, 600_000, 3_600_000];
 
 export function RidgeLine({
   data,
@@ -22,7 +21,7 @@ export function RidgeLine({
 }) {
   const [ref, width] = useMeasure<HTMLDivElement>();
 
-  const axis = replyAxis(resolutionMs, capMs);
+  const axis = replyAxis(resolutionMs);
   const labelW = 92;
   const padRight = 10;
   const trackW = Math.max(60, width - labelW - padRight);
@@ -35,7 +34,7 @@ export function RidgeLine({
   const xOfMs = (ms: number) => labelW + axis.to(ms) * trackW;
   const peak = Math.max(0.02, ...data.flatMap((d) => [...d.density]));
 
-  const ticks = CANDIDATE_TICKS.filter((ms) => ms >= resolutionMs && ms <= capMs);
+  const ticks = gapTicks(resolutionMs, capMs);
 
   return (
     <div ref={ref} className="relative">

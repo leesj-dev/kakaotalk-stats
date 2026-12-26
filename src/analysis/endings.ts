@@ -10,21 +10,17 @@
  * also how nouns end: 내용, 식당, 특징, 감염.
  */
 
+import { finalOf, FINALS, syllableAt, syllableIndex, SYLLABLES, vowelOf } from "./hangul";
+
 const HANGUL = "가-힣";
 const END = `(?![${HANGUL}])`;
-const FINALS = 28;
 const SSANG_SIOT = 20;
 const RIEUL = 8;
-
-const finalOf = (syllable: string): number => {
-  const at = syllable.charCodeAt(0) - 0xac00;
-  return at < 0 || at > 11171 ? -1 : at % FINALS;
-};
 
 /** Every syllable with this final consonant, as a character class body. */
 const withFinal = (final: number): string => {
   let out = "";
-  for (let at = final; at < 11172; at += FINALS) out += String.fromCharCode(0xac00 + at);
+  for (let at = final; at < SYLLABLES; at += FINALS) out += syllableAt(at);
   return out;
 };
 
@@ -98,11 +94,10 @@ const DRAWN_OUT = /[가-힣][아어오우으이애에]{2}/;
 function shorten(text: string): string {
   return text.replace(/([가-힣])([아어오우으이애에]{2,})?([아-잏]?)/g, (all, head: string, drawn: string | undefined, tail: string) => {
     if (drawn === undefined || finalOf(head) !== 0) return all;
-    const vowel = (s: string) => Math.floor(((s.charCodeAt(0) - 0xac00) % 588) / FINALS);
-    const v = vowel(head);
-    if ([...drawn].some((s) => vowel(s) !== v)) return all;
+    const vowel = vowelOf(head);
+    if ([...drawn].some((s) => vowelOf(s) !== vowel)) return all;
     if (tail === "") return head;
-    return vowel(tail) === v ? String.fromCharCode(head.charCodeAt(0) + finalOf(tail)) : head + tail;
+    return vowelOf(tail) === vowel ? syllableAt(syllableIndex(head) + finalOf(tail)) : head + tail;
   });
 }
 

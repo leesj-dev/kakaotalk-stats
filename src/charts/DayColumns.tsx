@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { dayIndexToParts, formatDay } from "../analysis/dates";
+import { dayIndexToParts } from "../analysis";
 import { ScrollArea } from "../components/ScrollArea";
-import { monthTicks } from "../report/format";
-import { niceTicks } from "./scale";
+import { formatCount, formatDay } from "../format";
+import { monthTicks, niceTicks } from "./scale";
 import { TimeAxis } from "./TimeAxis";
 import { TipRows, Tooltip } from "./Tooltip";
 import { useMeasure } from "./useMeasure";
@@ -19,7 +19,7 @@ const PLOT = HEIGHT - PAD_TOP - PAD_BOTTOM;
 /** One column per day, with the value axis held still while the days scroll. */
 export function DayColumns({ days, counts }: { days: number[]; counts: Uint32Array }) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
   const [hover, setHover] = useState(-1);
 
   const N = days.length;
@@ -54,15 +54,12 @@ export function DayColumns({ days, counts }: { days: number[]; counts: Uint32Arr
   if (N === 0 || width === 0) return <div ref={ref} style={{ height: HEIGHT }} />;
 
   const point = (e: React.PointerEvent<SVGElement>) => {
-    const box = ref.current?.getBoundingClientRect();
-    if (box === undefined) return;
     const left = e.currentTarget.getBoundingClientRect().left;
     const i = Math.min(N - 1, Math.max(0, Math.floor((e.clientX - left) / slot)));
     setHover(i);
     show(
-      e.clientX - box.left,
-      e.clientY - box.top,
-      <TipRows heading={formatDay(days[i])} rows={[{ label: "메시지", value: `${counts[i].toLocaleString("ko-KR")}개` }]} />,
+      e,
+      <TipRows heading={formatDay(days[i])} rows={[{ label: "메시지", value: `${formatCount(counts[i])}개` }]} />,
     );
   };
 
@@ -71,7 +68,7 @@ export function DayColumns({ days, counts }: { days: number[]; counts: Uint32Arr
       <svg width={PAD_LEFT} height={HEIGHT} aria-hidden="true" className="block shrink-0">
         {ticks.map((t) => (
           <text key={t} x={PAD_LEFT - 10} y={yOf(t)} fontSize={13} fill="var(--c-ink-3)" textAnchor="end" dominantBaseline="middle" className="tnum">
-            {t.toLocaleString("ko-KR")}
+            {formatCount(t)}
           </text>
         ))}
       </svg>

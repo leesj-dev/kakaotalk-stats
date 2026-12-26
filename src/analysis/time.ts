@@ -1,11 +1,17 @@
-import { DayCursor, monthIndex, weekdayOf } from "./dates";
+import { DayCursor, hourOf, monthIndex, weekdayOf } from "./dates";
+import { sum } from "./stats";
 import type { View } from "./view";
+
+/** Consecutive days, by their first and last day index. */
+interface Stretch {
+  from: number;
+  to: number;
+  days: number;
+}
 
 /**
  * When the conversation happens.
  *
- * The 7×24 grid v1 shipped is kept only as a secondary view; the primary
- * readings are a weekday chart and an hour chart, split apart as requested.
  * Weekday counts are normalised per weekday occurrence, because a range rarely
  * contains the same number of Mondays as Sundays and the raw bars lie about it.
  */
@@ -29,7 +35,6 @@ export interface TimeReport {
   /** how many times each weekday occurs in the range */
   weekdayOccurrences: Uint32Array;
   /** weekday × speaker, row-major */
-  byWeekdayBySpeaker: Uint32Array;
 
   byHour: Uint32Array;
   /** hour × speaker, row-major */
@@ -42,27 +47,49 @@ export interface TimeReport {
   spanDays: number;
   peakDay: { day: number; count: number } | null;
   /** longest run of consecutive days with at least one message */
-  longestStreak: { from: number; to: number; days: number } | null;
+  longestStreak: Stretch | null;
   /** longest run of consecutive days with none */
-  longestSilence: { from: number; to: number; days: number } | null;
+  longestSilence: Stretch | null;
   busiestHour: number;
   busiestWeekday: number;
 }
+
+/** Day, week or month → messages per speaker. */
+type Rows = Map<number, Uint32Array>;
+
+/** Every key from the first to the last, silent ones too, or the axis would close up over them. */
+function contiguous(rows: Rows, step: number, speakerCount: number): { keys: number[]; table: Uint32Array } {
+  const observed = [...rows.keys()].sort((a, b) => a - b);
+  const keys: number[] = [];
+  for (let key = observed[0]; key <= observed[observed.length - 1]; key += step) keys.push(key);
+  const table = new Uint32Array(keys.length * speakerCount);
+  keys.forEach((key, i) => {
+    const row = rows.get(key);
+    if (row !== undefined) table.set(row, i * speakerCount);
+  });
+  return { keys, table };
+}
+
+/** Of two as long as each other, the earlier one. */
+const longer = (best: Stretch | null, next: Stretch) => (best === null || next.days > best.days ? next : best);
 
 export function analyzeTime(view: View, speakerCount: number): TimeReport {
   const { idx, corpus } = view;
   const cursor = new DayCursor();
 
   const byWeekday = new Uint32Array(7);
-  const byWeekdayBySpeaker = new Uint32Array(7 * speakerCount);
   const byHour = new Uint32Array(24);
   const byHourBySpeaker = new Uint32Array(24 * speakerCount);
   const weekdayHour = new Uint32Array(7 * 24);
 
-  const dayCounts = new Map<number, number>();
-  const dayRows = new Map<number, Uint32Array>();
-  const monthCounts = new Map<number, Uint32Array>();
-  const weekCounts = new Map<number, Uint32Array>();
+  const dayRows: Rows = new Map();
+  const weekRows: Rows = new Map();
+  const monthRows: Rows = new Map();
+  const rowOf = (rows: Rows, key: number) => {
+    let row = rows.get(key);
+    if (row === undefined) rows.set(key, (row = new Uint32Array(speakerCount)));
+    return row;
+  };
 
   for (let k = 0; k < idx.length; k++) {
     const i = idx[k];
@@ -70,121 +97,41 @@ export function analyzeTime(view: View, speakerCount: number): TimeReport {
     const s = corpus.speaker[i];
     const day = cursor.dayIndex(ts);
     const wd = weekdayOf(day);
-    const hour = new Date(ts).getHours();
+    const hour = hourOf(ts);
 
     byWeekday[wd]++;
-    byWeekdayBySpeaker[wd * speakerCount + s]++;
     byHour[hour]++;
     byHourBySpeaker[hour * speakerCount + s]++;
     weekdayHour[wd * 24 + hour]++;
 
-    dayCounts.set(day, (dayCounts.get(day) ?? 0) + 1);
-    let drow = dayRows.get(day);
-    if (drow === undefined) {
-      drow = new Uint32Array(speakerCount);
-      dayRows.set(day, drow);
-    }
-    drow[s]++;
-
-    const week = day - wd; // Monday of that week
-    let wrow = weekCounts.get(week);
-    if (wrow === undefined) {
-      wrow = new Uint32Array(speakerCount);
-      weekCounts.set(week, wrow);
-    }
-    wrow[s]++;
-
-    const m = monthIndex(ts);
-    let mrow = monthCounts.get(m);
-    if (mrow === undefined) {
-      mrow = new Uint32Array(speakerCount);
-      monthCounts.set(m, mrow);
-    }
-    mrow[s]++;
+    rowOf(dayRows, day)[s]++;
+    rowOf(weekRows, day - wd)[s]++; // by the Monday of that week
+    rowOf(monthRows, monthIndex(ts))[s]++;
   }
 
-  // ---- contiguous day axis (gaps included, so silence is visible) ----
-  const observed = [...dayCounts.keys()].sort((a, b) => a - b);
-  const firstDay = observed[0] ?? 0;
-  const lastDay = observed[observed.length - 1] ?? 0;
-  const spanDays = observed.length === 0 ? 0 : lastDay - firstDay + 1;
+  const { keys: days, table: dailyBySpeaker } = contiguous(dayRows, 1, speakerCount);
+  const { keys: weeks, table: weeklyBySpeaker } = contiguous(weekRows, 7, speakerCount);
+  const { keys: months, table: monthlyBySpeaker } = contiguous(monthRows, 1, speakerCount);
 
-  const days: number[] = [];
-  const dailyTotal = new Uint32Array(spanDays);
-  const dailyBySpeaker = new Uint32Array(spanDays * speakerCount);
+  const spanDays = days.length;
+  const dailyTotal = Uint32Array.from(days, (day) => sum(dayRows.get(day) ?? []));
   const weekdayOccurrences = new Uint32Array(7);
-  for (let d = 0; d < spanDays; d++) {
-    const day = firstDay + d;
-    days.push(day);
-    dailyTotal[d] = dayCounts.get(day) ?? 0;
-    const row = dayRows.get(day);
-    if (row !== undefined) dailyBySpeaker.set(row, d * speakerCount);
-    weekdayOccurrences[weekdayOf(day)]++;
-  }
+  for (const day of days) weekdayOccurrences[weekdayOf(day)]++;
 
-  // ---- streaks ----
   let peakDay: TimeReport["peakDay"] = null;
-  let longestStreak: TimeReport["longestStreak"] = null;
-  let longestSilence: TimeReport["longestSilence"] = null;
-  let runStart = -1;
-  let gapStart = -1;
+  let longestStreak: Stretch | null = null;
+  let longestSilence: Stretch | null = null;
+  for (let d = 0, from = 0; d < spanDays; d++) {
+    if (peakDay === null || dailyTotal[d] > peakDay.count) peakDay = { day: days[d], count: dailyTotal[d] };
 
-  for (let d = 0; d < spanDays; d++) {
-    const count = dailyTotal[d];
-    if (peakDay === null || count > peakDay.count) peakDay = { day: firstDay + d, count };
-
-    if (count > 0) {
-      if (runStart < 0) runStart = d;
-      if (gapStart >= 0) {
-        const len = d - gapStart;
-        if (longestSilence === null || len > longestSilence.days) {
-          longestSilence = { from: firstDay + gapStart, to: firstDay + d - 1, days: len };
-        }
-        gapStart = -1;
-      }
-    } else {
-      if (gapStart < 0) gapStart = d;
-      if (runStart >= 0) {
-        const len = d - runStart;
-        if (longestStreak === null || len > longestStreak.days) {
-          longestStreak = { from: firstDay + runStart, to: firstDay + d - 1, days: len };
-        }
-        runStart = -1;
-      }
-    }
+    // A stretch ends where talk gives way to silence or the other way round.
+    const talked = dailyTotal[d] > 0;
+    if (d + 1 < spanDays && dailyTotal[d + 1] > 0 === talked) continue;
+    const stretch: Stretch = { from: days[from], to: days[d], days: d + 1 - from };
+    if (talked) longestStreak = longer(longestStreak, stretch);
+    else longestSilence = longer(longestSilence, stretch);
+    from = d + 1;
   }
-  if (runStart >= 0) {
-    const len = spanDays - runStart;
-    if (longestStreak === null || len > longestStreak.days) {
-      longestStreak = { from: firstDay + runStart, to: lastDay, days: len };
-    }
-  }
-
-  // ---- flatten the week/month maps ----
-  // Silent weeks and months stay in, or the axis would close up over them.
-  const weeksObserved = [...weekCounts.keys()].sort((a, b) => a - b);
-  const weeks: number[] = [];
-  if (weeksObserved.length > 0) {
-    for (let w = weeksObserved[0]; w <= weeksObserved[weeksObserved.length - 1]; w += 7) weeks.push(w);
-  }
-  const weeklyBySpeaker = new Uint32Array(weeks.length * speakerCount);
-  weeks.forEach((w, i) => {
-    const row = weekCounts.get(w);
-    if (row !== undefined) weeklyBySpeaker.set(row, i * speakerCount);
-  });
-
-  const monthsObserved = [...monthCounts.keys()].sort((a, b) => a - b);
-  const months: number[] = [];
-  if (monthsObserved.length > 0) {
-    for (let m = monthsObserved[0]; m <= monthsObserved[monthsObserved.length - 1]; m++) {
-      months.push(m);
-    }
-  }
-  const monthlyBySpeaker = new Uint32Array(months.length * speakerCount);
-  months.forEach((m, i) => {
-    const row = monthCounts.get(m);
-    if (row !== undefined) monthlyBySpeaker.set(row, i * speakerCount);
-  });
 
   let busiestHour = 0;
   for (let h = 1; h < 24; h++) if (byHour[h] > byHour[busiestHour]) busiestHour = h;
@@ -211,11 +158,10 @@ export function analyzeTime(view: View, speakerCount: number): TimeReport {
     monthlyBySpeaker,
     byWeekday,
     weekdayOccurrences,
-    byWeekdayBySpeaker,
     byHour,
     byHourBySpeaker,
     weekdayHour,
-    activeDays: observed.length,
+    activeDays: dayRows.size,
     spanDays,
     peakDay,
     longestStreak,

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { ANDROID, CSV, IOS, PC_TXT } from "./fixtures";
 import {
   buildCorpus,
   classify,
@@ -9,11 +8,12 @@ import {
   Kind,
   messageText,
   NO_SPEAKER,
-  parseAuto,
   parseWithFormat,
   roomNameFromFilename,
   type SourceFormat,
 } from "../src/parser";
+import { ANDROID, CSV, IOS, PC_TXT } from "./fixtures";
+import { parseAuto } from "./helpers";
 
 const CASES: Array<[SourceFormat, string]> = [
   ["android", ANDROID],
@@ -43,12 +43,10 @@ describe.each(CASES)("%s parsing", (format, text) => {
   const bySpeaker = (name: string) => result.messages.filter((m) => m.speaker === name);
 
   it("keeps a message containing ', ' intact", () => {
-    // v1: `line.split(", ", 2)` dropped everything after the second ", ".
     expect(result.messages.some((m) => m.text === "안녕, 오늘 뭐해?")).toBe(true);
   });
 
   it("keeps a message containing ' : ' intact", () => {
-    // v1: `content.split(" : ")` dropped everything after the second " : ".
     const m = result.messages.find((x) => x.speaker === "나린" && x.text.startsWith("시간"));
     expect(m?.text).toBe("시간 : 세시쯤 어때");
   });
@@ -78,8 +76,6 @@ describe.each(CASES)("%s parsing", (format, text) => {
   });
 
   it("orders a midnight crossing forward in time", () => {
-    // v1 computed gaps as minute-of-day, so this pair came out negative and was
-    // clamped to 0 while still counting as a reply.
     const before = result.messages.find((m) => m.text === "자러간다")!;
     const after = result.messages.find((m) => m.text === "잘자")!;
     expect(after.ts - before.ts).toBeGreaterThan(0);
@@ -93,14 +89,12 @@ describe.each(CASES)("%s parsing", (format, text) => {
 
 describe("classification", () => {
   it("recognises multi-photo placeholders", () => {
-    // v1 matched only the exact token "사진", so "사진 3장" was invisible.
     expect(classify("사진 3장", "가온")).toBe(Kind.Photo);
     expect(classify("사진", "가온")).toBe(Kind.Photo);
     expect(classify("동영상 2개", "가온")).toBe(Kind.Video);
   });
 
   it("does not treat a sentence mentioning 사진 as a photo", () => {
-    // v1's token match made this a shared photo.
     expect(classify("사진 어때여", "가온")).toBe(Kind.Text);
     expect(classify("이 사진 진짜 잘 나왔다", "가온")).toBe(Kind.Text);
   });

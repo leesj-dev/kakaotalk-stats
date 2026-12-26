@@ -62,7 +62,7 @@ async function current(): Promise<Lock> {
   // The rule-based stand-in would record results nobody's browser keeps.
   expect(tokenizer.mode).toBe("morph");
   try {
-    const reports = rooms.map((room) => ({ ...buildReport(room, { tokenizer }), schema: 0 }));
+    const reports = rooms.map((room) => buildReport(room, { tokenizer }));
     return {
       schema: { parser: PARSER_SCHEMA, nouns: NOUNS_SCHEMA, report: REPORT_SCHEMA },
       hash: { parser, nouns: hashOf(rooms.map(packNouns)), report: hashOf(reports) },

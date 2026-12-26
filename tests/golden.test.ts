@@ -1,17 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  buildCorpus,
-  detectFormat,
-  isSystem,
-  Kind,
-  messageText,
-  NO_SPEAKER,
-  parseWithFormat,
-} from "../src/parser";
+import { buildCorpus, detectFormat, isSystem, Kind, messageText, NO_SPEAKER, parseWithFormat } from "../src/parser";
 
 /**
- * A real (anonymised) 310k-line export, shipped with v1. Not vendored here —
+ * A real (anonymised) 310k-line export. Not vendored here —
  * the test skips when it is absent so CI stays green on a clean checkout.
  *
  * It is one ~10k-message export concatenated 31 times, which is why the invite
@@ -50,7 +42,6 @@ describe.skipIf(!available)("golden: 310k-line macOS CSV export", () => {
   });
 
   it("does not weld a repeated CSV header onto the message above it", () => {
-    // This used to produce "…날라갈까?Date,User,Message" as one message body.
     // The 31 splice points in this particular file have no newline before the
     // header, so the header shares a physical line with the message above it and
     // no line-oriented parser can separate them — hence the "\n" in the needle.
@@ -58,7 +49,6 @@ describe.skipIf(!available)("golden: 310k-line macOS CSV export", () => {
   });
 
   it("keeps commas inside messages", () => {
-    // v1's `split(",", 3)` cut this row at its first comma.
     const first = messageText(corpus, 0);
     expect(first).toBe("대화자1님이 대화자3님, 대화자2님과 대화자4님을 초대했습니다.");
     expect(corpus.kind[0]).toBe(Kind.SystemMember);
@@ -74,9 +64,7 @@ describe.skipIf(!available)("golden: 310k-line macOS CSV export", () => {
   });
 
   it("parses in well under the budget", () => {
-    // v1 froze the main thread for many seconds on this file.
     expect(elapsed).toBeLessThan(8000);
-    // eslint-disable-next-line no-console
     console.log(`  golden parse: ${corpus.n} messages in ${elapsed}ms`);
   });
 });

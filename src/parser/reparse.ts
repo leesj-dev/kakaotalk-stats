@@ -9,9 +9,9 @@ import { SOURCE_RESOLUTION_MS, type Corpus, type ParseResult, type SourceFormat 
  * the rest are marked in the list. What *kind* a message is does not count,
  * because that is worked out again on every load.
  */
-export const PARSER_SCHEMA = 4;
+export const PARSER_SCHEMA = 1;
 
-export interface OriginalFile {
+interface OriginalFile {
   buffer: ArrayBuffer;
   /** only when the reader picked it over detection */
   format?: SourceFormat;
@@ -73,7 +73,7 @@ export function replaceCorpus(base: Corpus, results: ParseResult[]): Replaced | 
   const { overlap } = extendCorpus(base, results);
   if (replaced === 0 || overlap * 2 < replaced) return null;
 
-  const kept: ParseResult = { format: base.format, roomName: base.roomName, savedAt: null, messages: outside, skippedLines: 0 };
+  const kept: ParseResult = { format: base.format, roomName: base.roomName, messages: outside, skippedLines: 0 };
   const corpus = buildCorpus(outside.length === 0 ? results : [kept, ...results], {
     roomId: base.roomId,
     roomName: base.roomName,

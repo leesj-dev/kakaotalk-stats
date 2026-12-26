@@ -1,9 +1,11 @@
 import { isMedia, messageText } from "../parser";
 import { DAY_MS, dayIndex, dayIndexToParts } from "./dates";
 import type { Report } from "./report";
+import { sum, tally } from "./stats";
 import type { TimeReport } from "./time";
+import type { NounReader } from "./tokenize";
 import type { Range, View } from "./view";
-import { foldCounts, logOdds } from "./words";
+import { foldCounts, logOdds } from "./wordCounts";
 
 /**
  * One calendar year set against another.
@@ -123,13 +125,13 @@ const MIN_RATIO = 1.5;
 export function wordShifts(
   before: View,
   after: View,
-  tokenizer: { nouns(text: string, i: number): readonly string[] },
+  tokenizer: NounReader,
 ): { gained: YearWord[]; lost: YearWord[] } {
   const raw = [before, after].map(({ corpus, idx }) => {
     const counts = new Map<string, number>();
     for (const i of idx) {
       if (isMedia(corpus.kind[i])) continue;
-      for (const noun of tokenizer.nouns(messageText(corpus, i), i)) counts.set(noun, (counts.get(noun) ?? 0) + 1);
+      for (const noun of tokenizer.nouns(messageText(corpus, i), i)) tally(counts, noun);
     }
     return counts;
   });
@@ -138,8 +140,7 @@ export function wordShifts(
 
   const { counts: all, display } = foldCounts(both);
   const [a, b] = raw.map((m) => foldCounts(m).counts);
-  const sum = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0);
-  const [saidA, saidB] = [sum(a), sum(b)];
+  const [saidA, saidB] = [sum(a.values()), sum(b.values())];
   if (saidA === 0 || saidB === 0) return { gained: [], lost: [] };
 
   const scored = [...all]

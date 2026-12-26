@@ -1,11 +1,10 @@
-import { Kind } from "./types";
 import { isOwnMemberEvent, MEMBER_EVENT, MEMBER_EVENT_EN } from "./formats/common";
+import { Kind } from "./types";
 
 /**
  * Placeholders KakaoTalk writes in place of non-text content, in both the
- * Korean and the English UI. Matched against the WHOLE message — v1 matched
- * these as tokens anywhere in the text, so "사진 어때여" counted as a shared
- * photo while "사진 3장" did not.
+ * Korean and the English UI. Matched against the WHOLE message: "사진 어때여"
+ * is not a shared photo.
  */
 const EXACT: ReadonlyMap<string, number> = new Map<string, number>([
   // 한국어

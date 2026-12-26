@@ -1,13 +1,12 @@
 import { useRef } from "react";
-import type { Periods, Report, WordUse } from "../analysis";
-import { dayIndexToParts, dayIndex } from "../analysis/dates";
-import { SaveImage } from "../charts/Figure";
-import { RankedBars } from "../charts/RankedBars";
+import { dayIndex, dayIndexToParts, type Periods, type Report, type WordUse } from "../analysis";
 import { seriesColor } from "../charts/palette";
+import { RankedBars } from "../charts/RankedBars";
+import { SaveImage } from "../charts/SaveImage";
+import { monthTicks } from "../charts/scale";
 import { useMeasure } from "../charts/useMeasure";
 import { Avatar } from "../components/Avatar";
-import { monthTicks, periodLabel, shortDay } from "./format";
-import { count } from "./useSpeakers";
+import { formatCount, formatPeriod, formatShortDay } from "../format";
 
 const PEOPLE = 12;
 
@@ -52,7 +51,7 @@ export function WordCard({
           </div>
           <div className="flex items-center gap-2">
             <p className="display text-[1.6rem]">
-              {count(use.total)}번, {use.people.length}명
+              {formatCount(use.total)}번, {use.people.length}명
             </p>
             <SaveImage target={card} title={use.word} className={`hover:bg-black/8 ${now ? "" : "dark:hover:bg-white/10"}`} />
           </div>
@@ -68,7 +67,7 @@ export function WordCard({
               {use.uses.map((n, i) => (
                 <div
                   key={periods.keys[i]}
-                  title={`${periodLabel(periods, i)} ${count(n)}번`}
+                  title={`${formatPeriod(periods.unit, periods.keys[i])} ${formatCount(n)}번`}
                   className="flex h-full flex-1 items-end"
                 >
                   <div
@@ -110,7 +109,7 @@ export function WordCard({
                   <p className="truncate text-sm text-ink-2">{report.speakers[p.speaker]}</p>
                   <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
                     <p className="bubble bg-paper-deep px-4 py-2.5 leading-normal">{p.text}</p>
-                    <span className="pb-0.5 text-[0.8125rem] text-ink-3">{shortDay(p.ts, sameYear)}</span>
+                    <span className="pb-0.5 text-[0.8125rem] text-ink-3">{formatShortDay(p.ts, sameYear)}</span>
                   </div>
                 </div>
               </li>
@@ -128,7 +127,7 @@ export function WordCard({
                 value: p.count,
                 color: seriesColor(report.slot[p.speaker]),
               }))}
-              format={(v) => `${count(v)}번`}
+              format={(v) => `${formatCount(v)}번`}
             />
           </section>
           {spellings !== undefined && spellings.length > 1 && (
@@ -138,7 +137,7 @@ export function WordCard({
                 {spellings.slice(0, 6).map((s) => (
                   <li key={s.text} className="flex justify-between gap-4">
                     <span>{s.text}</span>
-                    <span className="tnum text-ink-3">{count(s.count)}번</span>
+                    <span className="tnum text-ink-3">{formatCount(s.count)}번</span>
                   </li>
                 ))}
               </ul>

@@ -19,10 +19,6 @@ export const CSV_HEADER = /^Date,\s*User,\s*Message\s*$/i;
  * quote and never close it (only system rows do), so a conforming CSV reader
  * either stalls or swallows the rest of the file. Records are therefore
  * delimited by the timestamp anchor and fields are read by hand.
- *
- * v1 used `line.split(",", 3)`, which truncated every message at its first
- * comma, and `message.slice(1, -1)`, which ate the last character of every
- * message that did have a closing quote.
  */
 export function parseCsv(text: string): ParseResult {
   const lines = splitLines(text);
@@ -100,7 +96,6 @@ export function parseCsv(text: string): ParseResult {
     // The CSV export carries no room title line — the caller falls back to the
     // filename.
     roomName: null,
-    savedAt: null,
     messages,
     skippedLines,
   };

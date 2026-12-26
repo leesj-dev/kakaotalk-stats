@@ -31,17 +31,6 @@
   <meta name="twitter:card" content="summary_large_image" />
 
   <link rel="stylesheet" href="%BASE_URL%fonts/wanted-sans/WantedSansVariable.css" />
-  <script>
-    // Applied before first paint so the page never flashes the wrong mode.
-    (function () {
-      try {
-        var t = localStorage.getItem("theme");
-        if (t === "dark" || t === "light") document.documentElement.classList.add(t);
-      } catch (e) {
-        /* private mode — fall through to the OS setting */
-      }
-    })();
-  </script>
 </head>
 
 <body>

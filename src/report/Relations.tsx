@@ -1,32 +1,33 @@
 import { useMemo } from "react";
-import type { Report } from "../analysis";
-import { answersOf, formatReplyTime, pairFloor, ratioOf } from "../analysis";
+import { answersOf, pairFloor, ratioOf, sum, type Report } from "../analysis";
 import { Chord } from "../charts/Chord";
-import { DataRow, DataTable, Figure } from "../charts/Figure";
+import { DataRow, DataTable } from "../charts/DataTable";
+import { Figure } from "../charts/Figure";
 import { MatrixHeatmap } from "../charts/MatrixHeatmap";
 import { RankedBars } from "../charts/RankedBars";
-import { Empty, Pair, Section } from "./Section";
+import { formatCount, formatPercent, formatReplyTime } from "../format";
 import { Influence } from "./Influence";
-import { count, othersOf, pct, useSpeakers } from "./useSpeakers";
+import { Empty, Pair, Section } from "./Section";
+import { barsOf, othersOf, useSpeakers } from "./useSpeakers";
 
 export function Relations({ report }: { report: Report }) {
   const speakers = useSpeakers(report);
   const { network, sessions } = report;
 
   // Compact the matrices down to the people actually on screen.
-  const { counts, oe, names, colors } = useMemo(() => {
+  const { counts, ratios, names, colors } = useMemo(() => {
     const n = speakers.length;
     const counts = new Uint32Array(n * n);
-    const oe = new Float64Array(n * n);
+    const ratios = new Float64Array(n * n);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         counts[i * n + j] = answersOf(network, speakers[i].index, speakers[j].index);
-        oe[i * n + j] = ratioOf(network, speakers[i].index, speakers[j].index);
+        ratios[i * n + j] = ratioOf(network, speakers[i].index, speakers[j].index);
       }
     }
     return {
       counts,
-      oe,
+      ratios,
       names: speakers.map((s) => s.name),
       colors: speakers.map((s) => s.color),
     };
@@ -39,16 +40,15 @@ export function Relations({ report }: { report: Report }) {
   const { moments: m } = report;
   const others = othersOf(report, speakers);
   const bars = (values: ArrayLike<number>, share = false) => {
-    const total = Array.from(values).reduce((a, b) => a + b, 0);
-    const sub = (v: number) => (share && total > 0 ? pct(v / total) : undefined);
+    const total = sum(Array.from(values));
     const rest = others?.members.reduce((n, s) => n + values[s], 0) ?? 0;
     return (
       <RankedBars
         data={[
-          ...speakers.map((s) => ({ key: String(s.index), label: s.name, value: values[s.index], color: s.color, sub: sub(values[s.index]) })),
-          ...(others === null ? [] : [{ key: "others", label: others.label, value: rest, color: others.color, sub: sub(rest) }]),
-        ]}
-        format={(v) => `${count(v)}번`}
+          ...barsOf(speakers, values),
+          ...(others === null ? [] : [{ key: "others", label: others.label, value: rest, color: others.color }]),
+        ].map((bar) => ({ ...bar, sub: share && total > 0 ? formatPercent(bar.value / total) : undefined }))}
+        format={(v) => `${formatCount(v)}번`}
       />
     );
   };
@@ -70,7 +70,7 @@ export function Relations({ report }: { report: Report }) {
           <MatrixHeatmap
             names={names}
             counts={counts}
-            oe={oe}
+            ratios={ratios}
           />
         </Figure>
 
@@ -105,12 +105,12 @@ export function Relations({ report }: { report: Report }) {
                         {nameOf(p.a)}, {nameOf(p.b)}
                       </p>
                       <p className="shrink-0 text-lg font-extrabold tabular-nums">
-                        {p.oe.toFixed(2)}
+                        {p.ratio.toFixed(2)}
                         배
                       </p>
                     </div>
                     <p className="mt-1.5 text-sm text-ink-3">
-                      답장 {count(p.mutual)}번, 균형 {p.reciprocity.toFixed(2)}, 중앙값 {formatReplyTime(p.medianMs, report.replies.resolutionMs)}
+                      답장 {formatCount(p.mutual)}번, 균형 {p.reciprocity.toFixed(2)}, 중앙값 {formatReplyTime(p.medianMs, report.replies.resolutionMs)}
                     </p>
                   </li>
                 ))}
@@ -127,8 +127,8 @@ export function Relations({ report }: { report: Report }) {
                     key={`${p.a}-${p.b}`}
                     cells={[
                       `${nameOf(p.a)}, ${nameOf(p.b)}`,
-                      count(p.mutual),
-                      `${p.oe.toFixed(2)}배`,
+                      formatCount(p.mutual),
+                      `${p.ratio.toFixed(2)}배`,
                       p.reciprocity.toFixed(2),
                       formatReplyTime(p.medianMs, report.replies.resolutionMs),
                     ]}
@@ -145,7 +145,7 @@ export function Relations({ report }: { report: Report }) {
       <Pair>
         <Figure
           title="먼저 시작한 대화"
-          note={`30분 넘게 쉬었다가 시작된 대화 ${count(sessions.sessions)}번 기준`}
+          note={`30분 넘게 쉬었다가 시작된 대화 ${formatCount(sessions.sessions)}번 기준`}
         >
           {bars(sessions.opener, true)}
         </Figure>
@@ -156,7 +156,7 @@ export function Relations({ report }: { report: Report }) {
       </Pair>
 
       {(lulls.length > 0 || m.mentionTotal > 0) && (
-        <div className="grid gap-13 lg:grid-cols-2 lg:gap-14 [&>*]:min-w-0">
+        <Pair>
           {lulls.map((l) => (
             <Figure key={l.title} title={l.title} note={l.note}>
               {bars(l.values)}
@@ -167,7 +167,7 @@ export function Relations({ report }: { report: Report }) {
               {bars(m.mentioned)}
             </Figure>
           )}
-        </div>
+        </Pair>
       )}
     </Section>
   );

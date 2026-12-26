@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { yearsOf } from "../analysis";
-import { dayIndex } from "../analysis/dates";
+import { dayIndex, yearsOf } from "../analysis";
+import { ExportNameProvider } from "../charts/SaveImage";
 import { Brand } from "../components/Brand";
 import { FilterBar } from "../components/FilterBar";
-import { ExportNameProvider } from "../charts/Figure";
+import { formatSpan } from "../format";
 import { Buzz } from "../report/Buzz";
 import { Cards } from "../report/Cards";
-import { formatSpan } from "../report/format";
 import { Overview } from "../report/Overview";
 import { People } from "../report/People";
 import { Records } from "../report/Records";
@@ -102,16 +101,16 @@ export function Report() {
         {/* The old charts stay up, dimmed, while a new range is worked out. */}
         <div className="transition-opacity duration-200" style={{ opacity: refreshing ? 0.5 : 1 }}>
           <ExportNameProvider name={report.roomName}>
-          {section === "overview" && (
-            <Overview
-              report={report}
-              onSelectWord={(w) => {
-                setWord(w);
-                setSection("buzz");
-              }}
-              onOpenCards={() => setSection("cards")}
-            />
-          )}
+            {section === "overview" && (
+              <Overview
+                report={report}
+                onSelectWord={(w) => {
+                  setWord(w);
+                  setSection("buzz");
+                }}
+                onOpenCards={() => setSection("cards")}
+              />
+            )}
             {section === "buzz" && <Buzz report={report} word={word} onSelect={setWord} />}
             {section === "words" && <Words report={report} />}
             {section === "people" && <People report={report} />}

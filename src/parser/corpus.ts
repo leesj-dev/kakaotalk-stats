@@ -1,7 +1,15 @@
 import { classify } from "./classify";
-import { messageText, NO_SPEAKER, SOURCE_RESOLUTION_MS, type Corpus, type ParseResult, type RawMessage, type SourceFormat } from "./types";
+import {
+  messageText,
+  NO_SPEAKER,
+  SOURCE_RESOLUTION_MS,
+  type Corpus,
+  type ParseResult,
+  type RawMessage,
+  type SourceFormat,
+} from "./types";
 
-export interface BuildOptions {
+interface BuildOptions {
   roomId: string;
   roomName: string;
   /** Names that already have an index, and keep it. */
@@ -204,7 +212,6 @@ export function extendCorpus(base: Corpus, results: ParseResult[]): Extended {
   const kept: ParseResult = {
     format: base.format,
     roomName: base.roomName,
-    savedAt: null,
     messages: messagesOf(base),
     skippedLines: base.skippedLines,
   };
@@ -215,9 +222,4 @@ export function extendCorpus(base: Corpus, results: ParseResult[]): Extended {
   });
   const added = corpus.n - base.n;
   return { corpus, added, overlap: withoutOverlap(results).messages.length - added };
-}
-
-/** Buffers to hand to `postMessage` as transferables. */
-export function corpusTransferables(c: Corpus): Transferable[] {
-  return [c.ts.buffer, c.speaker.buffer, c.kind.buffer, c.textOff.buffer] as Transferable[];
 }

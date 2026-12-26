@@ -1,14 +1,18 @@
 import { useEffect, useMemo } from "react";
 import type { Report } from "../analysis";
-import { formatDuration, formatReplyTime } from "../analysis";
-import { DataRow, DataTable, Figure } from "../charts/Figure";
+import { DataRow, DataTable } from "../charts/DataTable";
+import { Figure } from "../charts/Figure";
+import { seriesColor } from "../charts/palette";
 import { Radar, type RadarAxis, type RadarSeries } from "../charts/Radar";
 import { RankedBars } from "../charts/RankedBars";
-import { seriesColor } from "../charts/palette";
 import { Brand } from "../components/Brand";
+import { formatCount, formatDuration, formatPercent, formatReplyTime } from "../format";
 import { useSession } from "../store/session";
 
-interface Measure {
+const mediaShare = ({ media, overview }: Report) =>
+  (media.total.photo + media.total.video + media.total.emoticon) / Math.max(1, overview.messages);
+
+interface RoomMeasure {
   key: string;
   label: string;
   /** Higher is "more" on the radar. Reply speed is inverted here, not ranked. */
@@ -24,12 +28,12 @@ interface Measure {
   barValue?: (r: Report) => number;
 }
 
-const MEASURES: Measure[] = [
+const ROOM_MEASURES: RoomMeasure[] = [
   {
     key: "volume",
     label: "메시지",
     value: (r) => r.overview.messages,
-    format: (r) => `${r.overview.messages.toLocaleString("ko-KR")}개`,
+    format: (r) => `${formatCount(r.overview.messages)}개`,
   },
   {
     key: "speed",
@@ -51,30 +55,19 @@ const MEASURES: Measure[] = [
     key: "span",
     label: "기간",
     value: (r) => r.overview.spanDays,
-    format: (r) => `${r.overview.spanDays.toLocaleString("ko-KR")}일`,
+    format: (r) => `${formatCount(r.overview.spanDays)}일`,
   },
   {
     key: "intensity",
     label: "대화한 날 평균",
     value: (r) => r.overview.perActiveDay,
-    format: (r) => `${Math.round(r.overview.perActiveDay).toLocaleString("ko-KR")}개`,
+    format: (r) => `${formatCount(Math.round(r.overview.perActiveDay))}개`,
   },
   {
     key: "media",
     label: "사진, 이모티콘",
-    // v1's equivalent axis was permanently NaN: the slice feeding it was only
-    // ever written by a component that was never mounted.
-    value: (r) =>
-      r.overview.messages === 0
-        ? 0
-        : (r.media.total.photo + r.media.total.video + r.media.total.emoticon) /
-          r.overview.messages,
-    format: (r) =>
-      `${(
-        ((r.media.total.photo + r.media.total.video + r.media.total.emoticon) /
-          Math.max(1, r.overview.messages)) *
-        100
-      ).toFixed(1)}%`,
+    value: mediaShare,
+    format: (r) => formatPercent(mediaShare(r), 1),
   },
 ];
 
@@ -93,25 +86,23 @@ export function Compare() {
     [rooms, reports],
   );
 
-  const axes: RadarAxis[] = MEASURES.map((m) => ({
+  const axes: RadarAxis[] = ROOM_MEASURES.map((m) => ({
     key: m.key,
     label: m.label,
-    format: () => "",
   }));
 
   const series: RadarSeries[] = useMemo(() => {
     if (loaded.length === 0) return [];
     // Scaled against the highest room on each measure, so the shape carries
     // magnitude rather than order.
-    const ceilings = MEASURES.map((m) =>
+    const ceilings = ROOM_MEASURES.map((m) =>
       Math.max(...loaded.map((r) => m.value(r)), Number.EPSILON),
     );
     return loaded.slice(0, 8).map((report, i) => ({
       key: report.roomId,
       label: report.roomName,
       color: seriesColor(i),
-      values: MEASURES.map((m, mi) => m.value(report) / ceilings[mi]),
-      raw: MEASURES.map((m) => m.value(report)),
+      values: ROOM_MEASURES.map((m, mi) => m.value(report) / ceilings[mi]),
     }));
   }, [loaded]);
 
@@ -133,11 +124,11 @@ export function Compare() {
               id: "table",
               label: "표",
               render: () => (
-                <DataTable head={["대화방", ...MEASURES.map((m) => m.label)]}>
+                <DataTable head={["대화방", ...ROOM_MEASURES.map((m) => m.label)]}>
                   {loaded.map((report) => (
                     <DataRow
                       key={report.roomId}
-                      cells={[report.roomName, ...MEASURES.map((m) => m.format(report))]}
+                      cells={[report.roomName, ...ROOM_MEASURES.map((m) => m.format(report))]}
                     />
                   ))}
                 </DataTable>
@@ -147,7 +138,7 @@ export function Compare() {
         />
 
         <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-3 lg:gap-14">
-          {MEASURES.map((measure) => (
+          {ROOM_MEASURES.map((measure) => (
             <Figure key={measure.key} title={measure.barLabel ?? measure.label}>
               <RankedBars
                 data={loaded.slice(0, 8).map((report, i) => ({
@@ -164,31 +155,31 @@ export function Compare() {
         </div>
 
         <Figure title="대화방별 수치">
-            <DataTable
-              head={["대화방", "메시지", "인원", "기간", "대화 횟수", "답장 중앙값", "대화 한 번의 길이"]}
-            >
-              {loaded.map((report) => (
-                <DataRow
-                  key={report.roomId}
-                  cells={[
-                    <button
-                      key="name"
-                      type="button"
-                      onClick={() => void openRoom(report.roomId)}
-                      className="min-h-11 underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
-                    >
-                      {report.roomName}
-                    </button>,
-                    report.overview.messages.toLocaleString("ko-KR"),
-                    `${report.overview.speakers}명`,
-                    `${report.overview.spanDays.toLocaleString("ko-KR")}일`,
-                    report.overview.sessions.toLocaleString("ko-KR"),
-                    formatReplyTime(report.replies.overallMedian, report.replies.resolutionMs),
-                    formatDuration(report.overview.meanSessionDurationMs),
-                  ]}
-                />
-              ))}
-            </DataTable>
+          <DataTable
+            head={["대화방", "메시지", "인원", "기간", "대화 횟수", "답장 중앙값", "대화 한 번의 길이"]}
+          >
+            {loaded.map((report) => (
+              <DataRow
+                key={report.roomId}
+                cells={[
+                  <button
+                    key="name"
+                    type="button"
+                    onClick={() => void openRoom(report.roomId)}
+                    className="min-h-11 underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
+                  >
+                    {report.roomName}
+                  </button>,
+                  formatCount(report.overview.messages),
+                  `${report.overview.speakers}명`,
+                  `${formatCount(report.overview.spanDays)}일`,
+                  formatCount(report.overview.sessions),
+                  formatReplyTime(report.replies.overallMedian, report.replies.resolutionMs),
+                  formatDuration(report.overview.meanSessionDurationMs),
+                ]}
+              />
+            ))}
+          </DataTable>
         </Figure>
       </div>
     </div>

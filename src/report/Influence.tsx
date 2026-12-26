@@ -1,8 +1,7 @@
-import type { Adoption, Report } from "../analysis";
-import { dayIndex } from "../analysis/dates";
-import { DataRow, DataTable, Figure } from "../charts/Figure";
-import { longDay } from "./format";
-import { count } from "./useSpeakers";
+import { dayIndex, type Adoption, type Report } from "../analysis";
+import { DataRow, DataTable } from "../charts/DataTable";
+import { Figure } from "../charts/Figure";
+import { formatCount, formatLongDay } from "../format";
 
 const PAIRS_SHOWN = 8;
 const WORDS_SHOWN = 6;
@@ -39,7 +38,7 @@ export function Influence({ report }: { report: Report }) {
                     {words.slice(0, WORDS_SHOWN).map((a) => (
                       <li key={a.word} className="bubble flex max-w-full items-baseline gap-2 bg-paper px-3.5 py-2">
                         <span className="truncate font-semibold">{a.word}</span>
-                        <span className="tnum shrink-0 text-[0.8125rem] text-ink-3">{count(a.uses)}번</span>
+                        <span className="tnum shrink-0 text-[0.8125rem] text-ink-3">{formatCount(a.uses)}번</span>
                       </li>
                     ))}
                   </ul>
@@ -57,7 +56,7 @@ export function Influence({ report }: { report: Report }) {
               {adoptions.map((a) => (
                 <DataRow
                   key={`${a.word} ${a.to}`}
-                  cells={[a.word, nameOf(a.from), `${count(a.heard)}번`, nameOf(a.to), longDay(dayIndex(a.ts)), `${count(a.uses)}번`]}
+                  cells={[a.word, nameOf(a.from), `${formatCount(a.heard)}번`, nameOf(a.to), formatLongDay(dayIndex(a.ts)), `${formatCount(a.uses)}번`]}
                 />
               ))}
             </DataTable>

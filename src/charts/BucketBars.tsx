@@ -1,14 +1,15 @@
+import { formatPercent } from "../format";
 import { sequentialColor } from "./palette";
-import { useMeasure } from "./useMeasure";
+import { Swatch } from "./Swatch";
 import { TipRows, Tooltip } from "./Tooltip";
+import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
-export interface BucketDatum {
+interface BucketDatum {
   key: string;
   label: string;
   /** shares summing to 1, aligned with `buckets` */
   values: Float64Array;
-  count: number;
 }
 
 /**
@@ -30,7 +31,7 @@ export function BucketBars({
   buckets: readonly string[];
 }) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
 
   // Start above the palest step so the first bucket still reads against paper.
   const colorOf = (i: number) =>
@@ -51,16 +52,13 @@ export function BucketBars({
                     className="block"
                     style={{ width: `${share * 100}%`, background: colorOf(i) }}
                     onMouseEnter={(e) => {
-                      const box = ref.current?.getBoundingClientRect();
-                      if (box === undefined) return;
                       show(
-                        e.clientX - box.left,
-                        e.clientY - box.top,
+                        e,
                         <TipRows
                           heading={d.label}
                           rows={[...d.values].map((v, j) => ({
                             label: buckets[j],
-                            value: `${(v * 100).toFixed(1)}%`,
+                            value: formatPercent(v, 1),
                             color: colorOf(j),
                           }))}
                         />,
@@ -82,11 +80,7 @@ export function BucketBars({
       <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {buckets.map((label, i) => (
           <li key={label} className="flex items-center gap-1.5 text-[0.8125rem] text-ink-2">
-            <span
-              aria-hidden="true"
-              className="size-2.5 rounded-[3px]"
-              style={{ background: colorOf(i) }}
-            />
+            <Swatch color={colorOf(i)} />
             {label}
           </li>
         ))}

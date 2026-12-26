@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export interface RankedBarDatum {
+interface RankedBarDatum {
   key: string;
   label: string;
   value: number;
@@ -10,7 +10,7 @@ export interface RankedBarDatum {
   sub?: string;
 }
 
-export interface RankedBarsProps {
+interface RankedBarsProps {
   data: RankedBarDatum[];
   format: (value: number) => string;
   /** Taller bars, for the one chart a page leads with. */
@@ -76,31 +76,26 @@ export function RankedBars({
 /** Typographic word ranking — the readable replacement for a word cloud. */
 export function WordRanking({
   words,
-  color,
   format,
 }: {
   words: Array<{ word: string; count: number; weight: number }>;
-  color?: string;
-  format?: (count: number) => ReactNode;
+  format: (count: number) => ReactNode;
 }) {
   return (
     <ul className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
       {words.map((w) => (
         <li key={w.word} className="group flex items-baseline gap-1.5">
           <span
-            className="font-bold leading-none tracking-[-0.02em]"
+            className="font-bold leading-none tracking-[-0.02em] text-ink"
             style={{
               // Size and weight carry the magnitude; a word cloud's random
               // rotation and packing carry nothing.
               fontSize: `${(0.9 + w.weight * 1.5).toFixed(2)}rem`,
-              color: color ?? "var(--c-ink)",
             }}
           >
             {w.word}
           </span>
-          <span className="text-[0.8125rem] tabular-nums text-ink-3">
-            {format?.(w.count) ?? w.count}
-          </span>
+          <span className="text-[0.8125rem] tabular-nums text-ink-3">{format(w.count)}</span>
         </li>
       ))}
     </ul>

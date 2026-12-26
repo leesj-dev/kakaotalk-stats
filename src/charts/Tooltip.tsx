@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Swatch } from "./Swatch";
 import type { TooltipState } from "./useTooltip";
 
 export function Tooltip({ tip, width }: { tip: TooltipState | null; width: number }) {
@@ -37,13 +38,7 @@ export function TipRows({
       <ul className="space-y-0.5">
         {rows.map((row, i) => (
           <li key={i} className="flex items-center gap-2 whitespace-nowrap">
-            {row.color !== undefined && (
-              <span
-                aria-hidden="true"
-                className="size-2 shrink-0 rounded-[3px]"
-                style={{ background: row.color }}
-              />
-            )}
+            {row.color !== undefined && <Swatch color={row.color} small />}
             <span className="flex-1 truncate text-ink-2">{row.label}</span>
             <span className="tabular-nums font-medium text-ink">{row.value}</span>
           </li>

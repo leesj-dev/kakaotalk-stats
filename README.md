@@ -52,6 +52,7 @@
 |---|---|
 | 안드로이드 | `2023년 5월 29일 오후 10:35, 이름 : 메시지` |
 | 아이폰 | `2023. 5. 29. 오후 10:35, 이름 : 메시지` |
+| 안드로이드 (영문) | `October 1, 2026, 8:30 AM, 이름 : 메시지` |
 | 아이폰 (영문) | `Aug 2, 2022 at 10:49 PM, 이름 : 메시지` |
 | Windows (txt) | `[이름] [오후 10:35] 메시지`와 날짜 구분선 |
 | macOS (csv) | `2023-05-29 22:35:19,"이름","메시지` |
@@ -117,7 +118,8 @@ src/
 ├─ charts/      차트
 ├─ components/  공통 컴포넌트
 ├─ report/      리포트 항목과 결산 카드
-└─ screens/     첫 화면, 대화자 선택, 리포트, 대화방 비교
+├─ screens/     첫 화면, 대화자 선택, 리포트, 대화방 비교
+└─ format.ts    숫자, 날짜, 시간을 적는 방식
 ```
 
 `parser/`와 `analysis/`는 DOM에 접근하지 않으므로 Node에서 단위 테스트합니다. 큰 파일을 쓰는 `tests/golden.test.ts`와 `tests/perf.test.ts`는 `build/testChat.txt`가 없으면 건너뜁니다. 이 파일은 저장소에 없습니다.
@@ -134,6 +136,8 @@ src/
 
 버전을 올리지 않으면 `tests/schema.test.ts`가 실패하며 올릴 값을 알려 줍니다. 올린 뒤 `npm run schema:lock`을 실행합니다. 원본 파일이 저장되지 않은 대화방에는 파일을 다시 올리라는 안내가 나옵니다.
 
+IndexedDB에 저장하는 형태를 바꿀 때는 `src/worker/db.ts`의 `DB_VERSION`을 올립니다. 이때 저장된 대화방은 변환하지 않고 모두 지웁니다.
+
 ### 아이콘과 링크 미리보기
 
 `public/favicon.svg`, `brand/app-icon.svg`, `brand/og.html`을 고친 뒤 `./brand/build.sh`를 실행하면 `public/`의 PNG와 ICO를 다시 만듭니다. macOS에서 `rsvg-convert`와 Google Chrome이 필요합니다.
@@ -142,8 +146,22 @@ src/
 
 `master` 브랜치를 Vercel로 배포합니다. 이전 버전(v1)은 [`legacy`](https://github.com/leesj-dev/kakaotalk-stats/tree/legacy) 브랜치에 있고 <https://leesj.me/kakaotalk-stats>에서 볼 수 있습니다. 이 주소는 `gh-pages` 브랜치를 그대로 공개하므로 `gh-pages`에 새 빌드를 올리지 않습니다.
 
+## 기술 스택
+
+| 분야 | 사용한 것 |
+|---|---|
+| 언어 | TypeScript |
+| 화면 | React, Zustand, Base UI |
+| 스타일과 글꼴 | Tailwind CSS, [Wanted Sans](https://github.com/wanteddev/wanted-sans) |
+| 차트 | 직접 그린 SVG, d3-chord |
+| 형태소 분석 | [garu-ko](https://github.com/ongjin/garu)(WebAssembly) |
+| 병렬 처리와 저장 | Web Worker, Comlink, IndexedDB(idb) |
+| 이미지 저장 | modern-screenshot |
+| 빌드와 검사 | Vite, Vitest, oxlint |
+| 배포 | Vercel |
+
 ## 라이선스
 
 [MIT](LICENSE)
 
-React, Base UI, Zustand, Comlink, idb, d3-chord, modern-screenshot, Tailwind CSS와 한국어 형태소 분석기 [garu-ko](https://github.com/ongjin/garu), 글꼴 [Wanted Sans](https://github.com/wanteddev/wanted-sans)를 사용합니다. 각각의 라이선스 전문은 [THIRD_PARTY_NOTICES.txt](public/THIRD_PARTY_NOTICES.txt)에 있으며, 의존성을 바꾸면 이 파일도 고칩니다.
+사용한 라이브러리와 글꼴의 라이선스 전문은 [THIRD_PARTY_NOTICES.txt](public/THIRD_PARTY_NOTICES.txt)에 있으며, 의존성을 바꾸면 이 파일도 고칩니다.

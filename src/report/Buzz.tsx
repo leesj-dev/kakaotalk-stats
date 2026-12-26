@@ -1,6 +1,6 @@
 import type { Report } from "../analysis";
+import { formatPeriod } from "../format";
 import { BuzzTimeline } from "./BuzzTimeline";
-import { periodLabel } from "./format";
 import { WordCard } from "./WordCard";
 
 export function Buzz({
@@ -55,7 +55,7 @@ export function Buzz({
         use={selected}
         periods={periods}
         now={now.has(selected)}
-        span={`${periodLabel(periods, selected.since)} ~ ${now.has(selected) && report.range.to >= report.fullRange.to ? "현재" : periodLabel(periods, selected.until)}`}
+        span={`${formatPeriod(periods.unit, periods.keys[selected.since])} ~ ${now.has(selected) && report.range.to >= report.fullRange.to ? "현재" : formatPeriod(periods.unit, periods.keys[selected.until])}`}
         spellings={selected.spellings}
       />
     </div>

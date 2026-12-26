@@ -1,17 +1,17 @@
 import { useState } from "react";
-import type { Report } from "../analysis";
-import { titleFloor } from "../analysis";
-import { DataRow, DataTable, Figure } from "../charts/Figure";
+import { titleFloor, type Report } from "../analysis";
+import { DataRow, DataTable } from "../charts/DataTable";
+import { Figure } from "../charts/Figure";
 import { HeatTable } from "../charts/HeatTable";
 import { HourStrip } from "../charts/HourStrip";
 import { Avatar } from "../components/Avatar";
 import { Select } from "../components/Select";
-import { hourName } from "./format";
-import { days, MEASURES, share, type Measure } from "./measures";
-import { personOf } from "./person";
+import { formatCount, formatHour, formatPercent } from "../format";
+import { formatDays, formatShare, MEASURES, type Measure } from "./measures";
+import { personOf, profileLines } from "./person";
 import { Section } from "./Section";
-import { TitleList } from "./Titles";
-import { count, pct, useSpeakers, type SpeakerView } from "./useSpeakers";
+import { TitleList } from "./TitleList";
+import { useSpeakers, type SpeakerView } from "./useSpeakers";
 
 export function People({ report }: { report: Report }) {
   const speakers = useSpeakers(report);
@@ -48,7 +48,7 @@ export function People({ report }: { report: Report }) {
 
       <Figure
         title="칭호"
-        note={tooQuiet ? `메시지가 ${count(floor)}개 미만인 사람은 제외했습니다.` : undefined}
+        note={tooQuiet ? `메시지가 ${formatCount(floor)}개 미만인 사람은 제외했습니다.` : undefined}
         views={[
           { id: "chart", label: "카드", render: () => <TitleList report={report} titles={report.titles} /> },
           { id: "table", label: "표", render: () => (
@@ -133,18 +133,14 @@ function ProfileCard({ report, speaker }: { report: Report; speaker: SpeakerView
   const attendance = report.moments.attendance[speaker.index];
 
   const facts: Array<[string, string]> = [
-    ["말한 날", days(attendance.days)],
+    ["말한 날", formatDays(attendance.days)],
     ["평균 길이", `${traits.meanLength.toFixed(1)}자`],
-    ["ㅋ, ㅎ", share(traits.laughRate)],
-    ["1분 안에 답장", pct(traits.replyWithin1min)],
-    ["대화 시작", pct(traits.openerRate)],
-    ["마지막 말", pct(traits.closerRate)],
+    ["ㅋ, ㅎ", formatShare(traits.laughRate)],
+    ["1분 안에 답장", formatPercent(traits.replyWithin1min)],
+    ["대화 시작", formatPercent(traits.openerRate)],
+    ["마지막 말", formatPercent(traits.closerRate)],
   ];
-  const lines: Array<[string, string]> = [];
-  if (p.words.length > 0) lines.push(["단어", p.words.join(", ")]);
-  if (p.habits.length > 0) lines.push(["입버릇", p.habits.slice(0, 4).map((h) => h.text).join(", ")]);
-  if (p.emoji.length > 0) lines.push(["이모지", p.emoji.slice(0, 5).map((e) => e.word).join(" ")]);
-  if (p.partner !== null) lines.push(["답장 상대", `${report.speakers[p.partner.index]} ${count(p.partner.count)}번`]);
+  const lines = profileLines(report, p, { words: 6, habits: 4 });
 
   return (
     <article className="flex min-w-0 flex-col rounded-3xl bg-paper-deep p-5 sm:p-6">
@@ -153,7 +149,7 @@ function ProfileCard({ report, speaker }: { report: Report; speaker: SpeakerView
         <div className="min-w-0">
           <h3 className="truncate text-lg font-extrabold">{speaker.name}</h3>
           <p className="tnum text-sm text-ink-3">
-            {count(traits.messages)}개, {pct(traits.share, 1)}
+            {formatCount(traits.messages)}개, {formatPercent(traits.share, 1)}
           </p>
         </div>
       </header>
@@ -178,7 +174,7 @@ function ProfileCard({ report, speaker }: { report: Report; speaker: SpeakerView
       </dl>
 
       <div className="mt-6">
-        <p className="mb-2 text-[0.8125rem] text-ink-3">가장 많이 말하는 시간 {hourName(p.peakHour)}</p>
+        <p className="mb-2 text-[0.8125rem] text-ink-3">가장 많이 말하는 시간 {formatHour(p.peakHour)}</p>
         <HourStrip hours={p.hours} color={speaker.color} />
       </div>
 

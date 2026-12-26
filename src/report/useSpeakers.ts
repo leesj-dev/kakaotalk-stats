@@ -1,13 +1,11 @@
 import { useMemo } from "react";
-import type { AwardedTitle, Report } from "../analysis";
+import type { Report } from "../analysis";
 import { seriesColor } from "../charts/palette";
 
 export interface SpeakerView {
   index: number;
   name: string;
   color: string;
-  /** Palette slot, or −1 when this person folded into "그 외". */
-  slot: number;
 }
 
 /**
@@ -26,11 +24,15 @@ export function useSpeakers(report: Report, limit = 8): SpeakerView[] {
         .map((index) => ({
           index,
           name: report.speakers[index],
-          slot: report.slot[index],
           color: seriesColor(report.slot[index]),
         })),
     [report, limit],
   );
+}
+
+/** One bar each, in the order and colour of `speakers`; `values` is indexed by speaker. */
+export function barsOf(speakers: SpeakerView[], values: ArrayLike<number>) {
+  return speakers.map((s) => ({ key: String(s.index), label: s.name, value: values[s.index], color: s.color }));
 }
 
 /** Everyone past the last colour, as one entry; null when nobody is left over. */
@@ -44,28 +46,11 @@ export const REPLIES_ENOUGH = 20;
 
 /** Among everybody, not only the ones with a colour of their own. */
 export function fastestReplier(report: Report): number | null {
-  const share = (s: number) => report.replies.perSpeaker[s].within1min;
-  const able = report.order.filter((s) => report.traits[s]?.messages > 0 && report.replies.perSpeaker[s]?.count >= REPLIES_ENOUGH);
+  const share = (s: number) => report.replies.bySpeaker[s].within1min;
+  const able = report.order.filter((s) => report.traits[s]?.messages > 0 && report.replies.bySpeaker[s]?.count >= REPLIES_ENOUGH);
   return able.length === 0 ? null : able.reduce((a, b) => (share(b) > share(a) ? b : a));
-}
-
-/** One title per person, so a short list still names everybody it can. */
-export function titleEach(report: Report, limit: number): AwardedTitle[] {
-  const seen = new Set<number>();
-  const out: AwardedTitle[] = [];
-  for (const t of report.titles) {
-    if (seen.has(t.speaker) || out.length === limit) continue;
-    seen.add(t.speaker);
-    out.push(t);
-  }
-  return out;
 }
 
 export function legendOf(speakers: SpeakerView[]) {
   return speakers.map((s) => ({ label: s.name, color: s.color }));
 }
-
-export const pct = (v: number, digits = 0) =>
-  Number.isFinite(v) ? `${(v * 100).toFixed(digits)}%` : "—";
-
-export const count = (v: number) => v.toLocaleString("ko-KR");

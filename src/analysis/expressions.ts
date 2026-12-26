@@ -1,4 +1,4 @@
-import { isMedia, Kind, messageText, withoutLinks } from "../parser";
+import { isWritten, messageText, withoutLinks } from "../parser";
 import { monthIndex } from "./dates";
 import { laughterRuns } from "./tokenize";
 import type { View } from "./view";
@@ -52,7 +52,7 @@ export function analyzeExpressions(view: View, speakerCount: number): Expression
   const byMonth = new Uint32Array(months.length * E);
 
   for (const i of idx) {
-    if (isMedia(corpus.kind[i]) || corpus.kind[i] === Kind.Link) continue;
+    if (!isWritten(corpus.kind[i])) continue;
     const s = corpus.speaker[i];
     const m = monthIndex(corpus.ts[i]) - from;
     const text = withoutLinks(messageText(corpus, i));

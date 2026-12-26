@@ -1,3 +1,4 @@
+import { formatCount } from "../format";
 import type { SpeakerSummary } from "../worker/client";
 import { Checkbox } from "./Checkbox";
 
@@ -36,12 +37,7 @@ export function SpeakerToggleList({
               ].join(" ")}
             >
               <Checkbox checked={on} onChange={() => toggle(speaker.index)} />
-              <span
-                className={[
-                  "min-w-0 flex-1 truncate",
-                  dense ? "text-sm" : "font-semibold",
-                ].join(" ")}
-              >
+              <span className={`min-w-0 flex-1 truncate ${dense ? "text-sm" : "font-semibold"}`}>
                 {speaker.name}
                 {speaker.looksLikeBot && (
                   <span className="ml-2 text-[0.8125rem] font-normal text-ink-3">
@@ -59,13 +55,8 @@ export function SpeakerToggleList({
                 </span>
               )}
 
-              <span
-                className={[
-                  "shrink-0 tabular-nums text-ink-3",
-                  "text-sm",
-                ].join(" ")}
-              >
-                {speaker.messages.toLocaleString("ko-KR")}
+              <span className="shrink-0 text-sm tabular-nums text-ink-3">
+                {formatCount(speaker.messages)}
               </span>
             </label>
           </li>

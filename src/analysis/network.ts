@@ -1,5 +1,5 @@
-import type { ReplyEvents } from "./reply";
-import { medianSorted } from "./stats";
+import type { ReplyEvents } from "./replies";
+import { medianSorted, tally } from "./stats";
 
 export interface PairChemistry {
   a: number;
@@ -7,7 +7,7 @@ export interface PairChemistry {
   /** replies exchanged in both directions */
   mutual: number;
   /** observed ÷ expected; 1.0 means "exactly as often as chance" */
-  oe: number;
+  ratio: number;
   /** median of both directions combined, ms */
   medianMs: number;
   /** 0–1: how evenly the replying is split between them */
@@ -37,8 +37,10 @@ export interface NetworkReport {
  * carries information is how the count compares to chance, so the matrix is
  * read as observed ÷ expected. The messages of `from` are shared out among
  * everybody else by how much each of them replies overall; leaving `from` in
- * would expect answers to oneself and push every real pair above 1. 1.0 is "no relationship", 2.0 is "these two answer each other twice as
- * often as their volumes alone would predict".
+ * would expect answers to oneself and push every real pair above 1.
+ *
+ * 1.0 is "no relationship", 2.0 is "these two answer each other twice as often
+ * as their volumes alone would predict".
  */
 export function analyzeNetwork(events: ReplyEvents, speakerCount: number): NetworkReport {
   const S = speakerCount;
@@ -52,7 +54,7 @@ export function analyzeNetwork(events: ReplyEvents, speakerCount: number): Netwo
     const from = events.target[i];
     const to = events.responder[i];
     const key = from * S + to;
-    answers.set(key, (answers.get(key) ?? 0) + 1);
+    tally(answers, key);
     received[from]++;
     sent[to]++;
     const pair = Math.min(from, to) * S + Math.max(from, to);
@@ -73,12 +75,12 @@ export function analyzeNetwork(events: ReplyEvents, speakerCount: number): Netwo
       a,
       b,
       mutual: ab + ba,
-      oe: chance === 0 ? Number.NaN : (ab + ba) / chance,
+      ratio: chance === 0 ? Number.NaN : (ab + ba) / chance,
       medianMs: medianSorted(gaps.get(pair)!.sort((x, y) => x - y)),
       reciprocity: Math.min(ab, ba) / Math.max(ab, ba),
     });
   }
-  network.pairs.sort((x, y) => (y.oe || 0) - (x.oe || 0));
+  network.pairs.sort((x, y) => (y.ratio || 0) - (x.ratio || 0));
   return network;
 }
 

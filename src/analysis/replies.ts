@@ -20,7 +20,7 @@ export interface ReplyEvents {
   ts: Float64Array;
 }
 
-export function collectReplies(view: View, capMs = REPLY_CAP_MS): ReplyEvents {
+export function collectReplies(view: View): ReplyEvents {
   const { idx, corpus } = view;
   const responder = new Uint16Array(idx.length);
   const target = new Uint16Array(idx.length);
@@ -34,10 +34,8 @@ export function collectReplies(view: View, capMs = REPLY_CAP_MS): ReplyEvents {
     const a = corpus.speaker[prev];
     const b = corpus.speaker[cur];
     if (a === b) continue;
-    // Real timestamps, seconds included where the export has them — so this is
-    // never negative and never needs the clamp that quietly biased v1 toward zero.
     const gap = corpus.ts[cur] - corpus.ts[prev];
-    if (gap > capMs) continue;
+    if (gap > REPLY_CAP_MS) continue;
     responder[n] = b;
     target[n] = a;
     gapMs[n] = gap;
@@ -63,10 +61,9 @@ export function collectReplies(view: View, capMs = REPLY_CAP_MS): ReplyEvents {
  * the source can actually resolve, so "same minute" lands at 0 rather than
  * being clamped onto the axis floor with everything else.
  */
-export function replyAxis(resolutionMs: number, capMs: number = REPLY_CAP_MS) {
-  const span = Math.log10(1 + capMs / resolutionMs);
+export function replyAxis(resolutionMs: number) {
+  const span = Math.log10(1 + REPLY_CAP_MS / resolutionMs);
   return {
-    span,
     to(ms: number): number {
       if (!Number.isFinite(ms)) return Number.NaN;
       return Math.log10(1 + Math.max(0, ms) / resolutionMs) / span;
@@ -83,7 +80,7 @@ export const DIST_BINS = 40;
  * would drop to nothing there, so it is shared over all the bins it may be in.
  */
 export function spread(density: Float64Array, gapMs: number, resolutionMs: number, weight: number): void {
-  const { to } = replyAxis(resolutionMs, REPLY_CAP_MS);
+  const { to } = replyAxis(resolutionMs);
   const from = Math.min(DIST_BINS - 1, to(gapMs) * DIST_BINS);
   const until = Math.max(from + 1e-9, Math.min(DIST_BINS, to(gapMs + resolutionMs) * DIST_BINS));
   for (let b = Math.floor(from); b < until; b++) {
@@ -96,7 +93,7 @@ export function spread(density: Float64Array, gapMs: number, resolutionMs: numbe
  * one absorbs everything a txt export cannot separate, so a chart built on
  * these differentiates people even when the median cannot.
  */
-export const BUCKET_EDGES = [60_000, 5 * 60_000, 30 * 60_000, REPLY_CAP_MS] as const;
+const BUCKET_EDGES = [60_000, 5 * 60_000, 30 * 60_000, REPLY_CAP_MS] as const;
 export const BUCKET_LABELS = ["1분 미만", "1–5분", "5–30분", "30분 이상"] as const;
 
 function bucketOf(gapMs: number): number {
@@ -139,11 +136,10 @@ export interface ReplyReport {
    * headline of a chart.
    */
   medianResolvable: boolean;
-  perSpeaker: SpeakerReplyStats[];
+  bySpeaker: SpeakerReplyStats[];
   overallMedian: number;
   overallWithin1min: number;
   months: number[];
-  monthlyOverall: number[];
   /** month → per-speaker median, NaN where sparse */
   monthlyBySpeaker: Float64Array[];
   /** month → per-speaker within-a-minute share, NaN where sparse */
@@ -166,7 +162,6 @@ export function analyzeReplies(
   const monthSet = new Map<number, number>();
   const months: number[] = [];
   const monthRows: number[][][] = [];
-  const monthAll: number[][] = [];
 
   for (let i = 0; i < events.n; i++) {
     const r = events.responder[i];
@@ -182,10 +177,8 @@ export function analyzeReplies(
       monthSet.set(m, col);
       months.push(m);
       monthRows.push(Array.from({ length: speakerCount }, () => [] as number[]));
-      monthAll.push([]);
     }
     monthRows[col][r].push(g);
-    monthAll[col].push(g);
   }
 
   const fastShare = (sorted: number[]) => {
@@ -194,7 +187,7 @@ export function analyzeReplies(
     return sorted.length === 0 ? Number.NaN : fast / sorted.length;
   };
 
-  const perSpeaker: SpeakerReplyStats[] = [];
+  const bySpeaker: SpeakerReplyStats[] = [];
   for (let s = 0; s < speakerCount; s++) {
     const gaps = buckets[s];
     gaps.sort((a, b) => a - b);
@@ -217,7 +210,7 @@ export function analyzeReplies(
     }
 
     const enough = gaps.length >= MIN_EVENTS;
-    perSpeaker.push({
+    bySpeaker.push({
       speaker: s,
       count: gaps.length,
       median: enough ? medianSorted(gaps) : Number.NaN,
@@ -236,7 +229,6 @@ export function analyzeReplies(
   // not silently close over a month with no conversation.
   const sortedCols = months.map((m, i) => ({ m, i })).sort((a, b) => a.m - b.m);
   const outMonths: number[] = [];
-  const monthlyOverall: number[] = [];
   const monthlyBySpeaker: Float64Array[] = [];
   const monthlyFastBySpeaker: Float64Array[] = [];
 
@@ -249,13 +241,7 @@ export function analyzeReplies(
       const col = colOf.get(m);
       const row = new Float64Array(speakerCount).fill(Number.NaN);
       const fastRow = new Float64Array(speakerCount).fill(Number.NaN);
-      if (col === undefined) {
-        monthlyOverall.push(Number.NaN);
-      } else {
-        const allGaps = monthAll[col].slice().sort((a, b) => a - b);
-        monthlyOverall.push(
-          allGaps.length >= MIN_EVENTS_PER_BUCKET ? medianSorted(allGaps) : Number.NaN,
-        );
+      if (col !== undefined) {
         for (let s = 0; s < speakerCount; s++) {
           const g = monthRows[col][s];
           if (g.length < MIN_EVENTS_PER_BUCKET) continue;
@@ -277,37 +263,11 @@ export function analyzeReplies(
     capMs: REPLY_CAP_MS,
     resolutionMs,
     medianResolvable: Number.isFinite(overallMedian) && overallMedian >= resolutionMs,
-    perSpeaker,
+    bySpeaker,
     overallMedian,
     overallWithin1min: fastShare(all),
     months: outMonths,
-    monthlyOverall,
     monthlyBySpeaker,
     monthlyFastBySpeaker,
   };
-}
-
-/**
- * `45초`, `3분 20초`, `1시간 5분` — and `1분 미만` when the export's own
- * timestamp resolution cannot tell us any more than that.
- */
-export function formatReplyTime(ms: number, resolutionMs: number): string {
-  if (!Number.isFinite(ms)) return "—";
-  if (ms < resolutionMs) return `${formatDuration(resolutionMs)} 미만`;
-  return formatDuration(ms);
-}
-
-/** `45초`, `3분 20초`, `1시간 5분` — never a bare millisecond count. */
-export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms)) return "—";
-  const total = Math.round(ms / 1000);
-  if (total < 60) return `${total}초`;
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  if (minutes < 60) return seconds === 0 ? `${minutes}분` : `${minutes}분 ${seconds}초`;
-  const hours = Math.floor(minutes / 60);
-  const rem = minutes % 60;
-  if (hours < 24) return rem === 0 ? `${hours}시간` : `${hours}시간 ${rem}분`;
-  const days = Math.floor(hours / 24);
-  return `${days}일 ${hours % 24}시간`;
 }

@@ -1,17 +1,16 @@
 import type { ParseResult, RawMessage } from "../types";
 import {
   BARE_SYSTEM_LINE,
-  DAY_SEPARATOR_EN,
-  SAVED_AT_EN,
-  SP,
   dateLeading,
+  DAY_SEPARATOR_EN,
   dayOpening,
   hour24,
   localTs,
   monthFromEnglish,
   pastedLines,
-  parseSavedAt,
   roomNameFrom,
+  SAVED_AT_EN,
+  SP,
   splitAuthor,
   splitLines,
 } from "./common";
@@ -37,7 +36,6 @@ export function parseIosEn(text: string): ParseResult {
   const pasted = pastedLines(text, lines, IOS_EN_ANCHOR, { timeOf, bodyOf: (m) => splitAuthor(m[8])?.text ?? "" });
   const messages: RawMessage[] = [];
   let skippedLines = 0;
-  let savedAt: number | null = null;
 
   let openTs = 0;
   let openSpeaker: string | null = null;
@@ -104,10 +102,8 @@ export function parseIosEn(text: string): ParseResult {
       continue;
     }
 
-    const saved = SAVED_AT_EN.exec(line);
-    if (saved !== null) {
+    if (SAVED_AT_EN.test(line)) {
       flush();
-      if (savedAt === null) savedAt = parseSavedAt(saved[1]);
       continue;
     }
 
@@ -128,7 +124,6 @@ export function parseIosEn(text: string): ParseResult {
     format: "ios-en",
     // An iPhone export opens with its own filename, not a room title.
     roomName: roomNameFrom(lines[0]),
-    savedAt,
     messages,
     skippedLines,
   };

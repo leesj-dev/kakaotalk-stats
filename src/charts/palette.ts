@@ -6,14 +6,14 @@
  * tokens.css and no chart can quietly invent a ninth hue.
  */
 
-export const SERIES_SLOTS = 8;
+const SERIES_SLOTS = 8;
 
 /** Identity colour. `slot` comes from the roster and never changes on filter. */
 export function seriesColor(slot: number): string {
   return slot < 0 || slot >= SERIES_SLOTS ? "var(--c-s-other)" : `var(--c-s${slot + 1})`;
 }
 
-export const SEQUENTIAL_STEPS = 8;
+const SEQUENTIAL_STEPS = 8;
 
 /** Magnitude colour: one hue, light → dark. `t` is 0–1. */
 export function sequentialColor(t: number): string {
@@ -22,13 +22,16 @@ export function sequentialColor(t: number): string {
   return `var(--c-seq-${step})`;
 }
 
+/** Three times more or less than expected is the end of the scale. */
+const DIVERGING_LIMIT = Math.log(3);
+
 /**
  * Polarity colour for observed ÷ expected. 1.0 is "no relationship" and must
  * land on the neutral midpoint, so the scale is symmetric in log space.
  */
-export function divergingColor(ratio: number, maxLog = Math.log(3)): string {
+export function divergingColor(ratio: number): string {
   if (!Number.isFinite(ratio) || ratio <= 0) return "var(--c-paper-deep)";
-  const t = Math.max(-1, Math.min(1, Math.log(ratio) / maxLog));
+  const t = Math.max(-1, Math.min(1, Math.log(ratio) / DIVERGING_LIMIT));
   if (t > 0.62) return "var(--c-div-pos-3)";
   if (t > 0.3) return "var(--c-div-pos-2)";
   if (t > 0.08) return "var(--c-div-pos-1)";

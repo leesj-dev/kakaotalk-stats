@@ -1,11 +1,12 @@
 import { useState } from "react";
-import type { Report, WordShift } from "../analysis";
+import { crazesOf, type Report, type WordShift } from "../analysis";
 import { ColumnChart } from "../charts/ColumnChart";
 import { Figure } from "../charts/Figure";
 import { RankedBars, WordRanking } from "../charts/RankedBars";
+import { formatCount } from "../format";
 import { Expressions } from "./Expressions";
-import { Empty, Pair, Section } from "./Section";
-import { count, useSpeakers } from "./useSpeakers";
+import { Empty, Pair, Section, SpeakerHeading } from "./Section";
+import { useSpeakers } from "./useSpeakers";
 import { WordSearch } from "./WordSearch";
 
 export function Words({ report }: { report: Report }) {
@@ -21,7 +22,7 @@ export function Words({ report }: { report: Report }) {
   }));
 
   // Crazes have a page of their own, and so do the pieces of a longer one.
-  const crazes = buzz === null ? [] : [...buzz.current, ...buzz.past];
+  const crazes = buzz === null ? [] : crazesOf(buzz);
   const shifts = (
     [
       { title: "늘어난 말", list: words.rising, when: (m: string) => `${m}~` },
@@ -43,7 +44,7 @@ export function Words({ report }: { report: Report }) {
         <Figure title="자주 쓴 단어">
           <RankedBars
             data={words.top.slice(0, 20).map((w) => ({ key: w.word, label: w.word, value: w.count }))}
-            format={(v) => `${count(v)}번`}
+            format={(v) => `${formatCount(v)}번`}
           />
         </Figure>
 
@@ -55,17 +56,14 @@ export function Words({ report }: { report: Report }) {
               const top = list[0].score;
               return (
                 <div key={s.index}>
-                  <p className="mb-2.5 flex items-center gap-2 text-sm font-semibold">
-                    <span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: s.color }} />
-                    {s.name}
-                  </p>
+                  <SpeakerHeading name={s.name} color={s.color} className="mb-2.5" />
                   <WordRanking
                     words={list.map((w) => ({
                       word: w.word,
                       count: w.count,
                       weight: top === 0 ? 0.5 : w.score / top,
                     }))}
-                    format={count}
+                    format={formatCount}
                   />
                 </div>
               );
@@ -82,15 +80,12 @@ export function Words({ report }: { report: Report }) {
               if (habits.length === 0) return null;
               return (
                 <div key={s.index} className="min-w-0">
-                  <p className="mb-2.5 flex items-center gap-2 text-sm font-semibold">
-                    <span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: s.color }} />
-                    {s.name}
-                  </p>
+                  <SpeakerHeading name={s.name} color={s.color} className="mb-2.5" />
                   <ul className="flex flex-wrap gap-2">
                     {habits.map((h) => (
                       <li key={h.text} className="bubble flex max-w-full items-baseline gap-2 bg-paper-deep px-3.5 py-2">
                         <span className="truncate font-semibold">{h.text}</span>
-                        <span className="tnum shrink-0 text-[0.8125rem] text-ink-3">{count(h.count)}번</span>
+                        <span className="tnum shrink-0 text-[0.8125rem] text-ink-3">{formatCount(h.count)}번</span>
                       </li>
                     ))}
                   </ul>
@@ -151,19 +146,19 @@ export function Words({ report }: { report: Report }) {
           <Figure title="이모지">
             <RankedBars
               data={words.emojiTop.slice(0, 8).map((e) => ({ key: e.word, label: e.word, value: e.count }))}
-              format={(v) => `${count(v)}번`}
+              format={(v) => `${formatCount(v)}번`}
             />
           </Figure>
         )}
         {laughterColumns.some((c) => c.value > 0) && (
           <Figure title="ㅋ, ㅎ 길이">
-            <ColumnChart data={laughterColumns} format={(v) => `${count(v)}번`} height={170} labelFor={(key) => `${key}자`} />
+            <ColumnChart data={laughterColumns} format={(v) => `${formatCount(v)}번`} height={170} labelFor={(key) => `${key}자`} />
             <ul className="mt-5 space-y-2">
               {speakers.map((s) => (
                 <li key={s.index} className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="truncate">{s.name}</span>
                   <span className="tnum text-ink-3">
-                    모두 {count(words.laughter[s.index].letters)}자, 평균 {words.laughter[s.index].meanLength.toFixed(1)}자, 최장 {count(words.laughter[s.index].longest)}자
+                    모두 {formatCount(words.laughter[s.index].letters)}자, 평균 {words.laughter[s.index].meanLength.toFixed(1)}자, 최장 {formatCount(words.laughter[s.index].longest)}자
                   </span>
                 </li>
               ))}
@@ -176,7 +171,7 @@ export function Words({ report }: { report: Report }) {
         <Figure title="공유한 사이트">
           <RankedBars
             data={words.domains.slice(0, 8).map((d) => ({ key: d.word, label: d.word, value: d.count }))}
-            format={(v) => `${count(v)}번`}
+            format={(v) => `${formatCount(v)}번`}
           />
         </Figure>
       )}

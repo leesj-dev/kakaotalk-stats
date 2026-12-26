@@ -1,4 +1,4 @@
-export interface PairedBarDatum {
+interface PairedBarDatum {
   key: string;
   label: string;
   before: number;

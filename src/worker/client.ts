@@ -1,13 +1,8 @@
 import * as Comlink from "comlink";
-import type {
-  AnalyzeApi,
-  Prepared,
-  PrepareInput,
-  ProgressUpdate,
-  SpeakerSummary,
-} from "./analyze.worker";
 import type { Range, Report, YearsReport } from "../analysis";
+import type { AnalyzeApi } from "./analyze.worker";
 import type { RoomMeta } from "./db";
+import type { Prepared, PrepareInput, ProgressUpdate, SpeakerSummary } from "./types";
 
 export type { ProgressUpdate, Prepared, SpeakerSummary, RoomMeta };
 

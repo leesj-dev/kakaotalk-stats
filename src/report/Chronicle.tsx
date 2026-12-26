@@ -1,7 +1,6 @@
-import type { ChronicleEvent, Report } from "../analysis";
-import { dayIndexToParts } from "../analysis/dates";
+import { dayIndexToParts, type ChronicleEvent, type Report } from "../analysis";
 import { Figure } from "../charts/Figure";
-import { count } from "./useSpeakers";
+import { formatCount, formatMonthDay } from "../format";
 
 const NAMES_SHOWN = 5;
 const DONE = { joined: "들어옴", left: "나감", removed: "내보내짐" } as const;
@@ -13,13 +12,13 @@ function wordsFor(e: ChronicleEvent, nameOf: (s: number) => string): { title: st
       return { title: "첫 대화", detail: `먼저 말한 사람 ${nameOf(e.speaker)}` };
     case "busy":
       return {
-        title: `하루에 ${count(e.messages)}개`,
+        title: `하루에 ${formatCount(e.messages)}개`,
         detail: `그 무렵 하루의 ${e.ratio.toFixed(1)}배${e.words.length === 0 ? "" : `, 그날의 단어 ${e.words.join(", ")}`}`,
       };
     case "buzz":
       return { title: `유행어 ‘${e.word}’ 시작`, detail: `가장 많이 쓴 사람 ${nameOf(e.speaker)}` };
     case "resumed":
-      return { title: `${count(e.days)}일 침묵이 끝남`, detail: `먼저 말한 사람 ${nameOf(e.speaker)}` };
+      return { title: `${formatCount(e.days)}일 침묵이 끝남`, detail: `먼저 말한 사람 ${nameOf(e.speaker)}` };
     case "member": {
       const more = e.names.length - NAMES_SHOWN;
       return { title: `${e.names.slice(0, NAMES_SHOWN).join(", ")}${more > 0 ? ` 외 ${more}명` : ""} ${DONE[e.action]}` };
@@ -28,9 +27,8 @@ function wordsFor(e: ChronicleEvent, nameOf: (s: number) => string): { title: st
 }
 
 function dateOf(e: ChronicleEvent): string {
-  const { month, date } = dayIndexToParts(e.day);
-  if (e.kind === "buzz") return e.unit === "month" ? `${month}월` : `${month}월 ${date}일 주`;
-  return `${month}월 ${date}일`;
+  if (e.kind === "buzz") return e.unit === "month" ? `${dayIndexToParts(e.day).month}월` : `${formatMonthDay(e.day)} 주`;
+  return formatMonthDay(e.day);
 }
 
 /** The room's history down one line, a year at a time. */

@@ -3,7 +3,7 @@ import { latestYears, type Range, type Report, type YearsReport } from "../analy
 import * as worker from "../worker/client";
 import type { Prepared, ProgressUpdate, RoomMeta } from "../worker/client";
 
-export type Screen = "upload" | "speakers" | "report" | "compare";
+type Screen = "upload" | "speakers" | "report" | "compare";
 
 interface SessionState {
   screen: Screen;
@@ -132,7 +132,7 @@ export const useSession = create<SessionState>((set, get) => ({
     const saved = await worker.listRooms().catch(() => null);
     if (saved === null || get().busy !== null || get().refreshing) return;
     set((state) => {
-      const here = state.rooms.filter((r) => r.unsaved === true);
+      const here = state.rooms.filter((r) => r.unsaved);
       const rooms = [...here, ...saved.filter((r) => !here.some((h) => h.roomId === r.roomId))];
       const reports = { ...state.reports };
       for (const old of state.rooms) {
@@ -315,7 +315,7 @@ export const useSession = create<SessionState>((set, get) => ({
       if (latest && get().rooms.some((r) => r.roomId === roomId)) {
         set((state) => ({
           reports: { ...state.reports, [roomId]: whole },
-          rooms: state.rooms.map((r) => (r.roomId === roomId ? { ...r, excluded, unsaved: r.unsaved === true && !saved } : r)),
+          rooms: state.rooms.map((r) => (r.roomId === roomId ? { ...r, excluded, unsaved: r.unsaved && !saved } : r)),
           // The reader left this room and came back to it before this was done.
           report: request !== shownBy && heading === null && state.activeRoomId === roomId ? whole : state.report,
           warning: saved ? state.warning : "바꾼 대화자 설정을 브라우저에 저장하지 못했습니다. 다음에 열면 이전 설정으로 돌아갑니다.",

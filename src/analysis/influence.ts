@@ -1,7 +1,8 @@
-import { nameKeys, standsAlone, wordIndexOf } from "./buzz";
-import { dayIndex, DAY_MS } from "./dates";
+import { DAY_MS, dayIndex } from "./dates";
+import { tally } from "./stats";
 import type { Tokenizer } from "./tokenize";
-import type { View } from "./view";
+import { lowerBound, type View } from "./view";
+import { DAILY_CAP, nameKeys, standsAlone, wordIndexOf } from "./wordIndex";
 
 /**
  * Whose way of talking rubbed off on whom.
@@ -22,8 +23,6 @@ export interface Adoption {
   ts: number;
   /** the lender's uses before that */
   heard: number;
-  /** the borrower's messages without it, since the lender's first */
-  silent: number;
   /** the borrower's uses from then on */
   uses: number;
   score: number;
@@ -43,8 +42,6 @@ const EXPOSURE_MS = 30 * DAY_MS;
 const MIN_SHARE = 0.6;
 /** Expected uses in the silent stretch, had they always said it as often; about e⁻⁵ by chance. */
 const MIN_EXPECTED = 5;
-/** One person repeating a word all day counts this many times. */
-const DAILY_CAP = 3;
 const KEPT = 60;
 
 export function analyzeInfluence(view: View, speakerCount: number, tokenizer: Tokenizer): InfluenceReport {
@@ -71,16 +68,7 @@ export function analyzeInfluence(view: View, speakerCount: number, tokenizer: To
     }
   }
   /** how many messages `s` had written before position `at` */
-  const before = (s: number, at: number) => {
-    let lo = 0;
-    let hi = mine[s].length;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (mine[s][mid] < at) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  };
+  const before = (s: number, at: number) => lowerBound(mine[s], mine[s].length, at);
 
   const names = nameKeys(corpus.speakers);
   const found: Array<Adoption & { first: number }> = [];
@@ -98,9 +86,7 @@ export function analyzeInfluence(view: View, speakerCount: number, tokenizer: To
         today.clear();
       }
       const s = corpus.speaker[own[at]];
-      const n = (today.get(s) ?? 0) + 1;
-      today.set(s, n);
-      if (n > DAILY_CAP) continue;
+      if (tally(today, s) > DAILY_CAP) continue;
       const list = bySpeaker.get(s);
       if (list === undefined) bySpeaker.set(s, [at]);
       else list.push(at);
@@ -135,7 +121,7 @@ export function analyzeInfluence(view: View, speakerCount: number, tokenizer: To
       // A trip or an exam is taken up by everybody too, and an everyday word is
       // nobody's to lend. What is left is slang, spellings and coinages.
       if (tokenizer.lexicon(word) !== "new") break;
-      found.push({ word, from, to, ts, heard, silent, uses: taken.length, score: Math.log(expected) * Math.sqrt(taken.length), first });
+      found.push({ word, from, to, ts, heard, uses: taken.length, score: Math.log(expected) * Math.sqrt(taken.length), first });
     }
   }
 

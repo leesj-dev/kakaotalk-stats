@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildReport, createRuleTokenizer, monthIndex } from "../src/analysis";
-import { buildCorpus } from "../src/parser";
-import { monotonePath, niceTicks } from "../src/charts/scale";
-import { monthTicks } from "../src/report/format";
+import { monotonePath, monthTicks, niceTicks } from "../src/charts/scale";
+import { corpusOf } from "./helpers";
 
 describe("niceTicks", () => {
   it("steps by 1, 2 or 5 and always covers the peak", () => {
@@ -59,7 +58,7 @@ describe("words taken up and dropped", () => {
   ]).flat();
   const messages = months.sort((a, b) => a.ts - b.ts);
   const report = () =>
-    buildReport(buildCorpus([{ format: "android", roomName: "방", savedAt: null, messages, skippedLines: 0 }], { roomId: "r", roomName: "방" }), {
+    buildReport(corpusOf(messages), {
       tokenizer: createRuleTokenizer(),
     });
 

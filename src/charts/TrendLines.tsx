@@ -5,7 +5,7 @@ import { TipRows, Tooltip } from "./Tooltip";
 import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
-export interface TrendSeries {
+interface TrendSeries {
   key: string;
   label: string;
   color: string;
@@ -54,7 +54,7 @@ export function TrendLines({
   height = 280,
 }: TrendLinesProps) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
   const [hover, setHover] = useState(-1);
   const gradient = useId();
 
@@ -106,9 +106,9 @@ export function TrendLines({
       .sort((a, b) => (ascending ? 1 : -1) * (a.values[p] - b.values[p]))
       .map((s) => ({ label: s.label, color: s.color, value: format(s.values[p]) }));
     show(
-      xOf(p),
-      e.clientY - box.top,
+      e,
       <TipRows heading={periods[p].label} rows={rows.length > 0 ? rows : [{ label: "자료 부족", value: "" }]} />,
+      xOf(p),
     );
   };
   const leave = () => {

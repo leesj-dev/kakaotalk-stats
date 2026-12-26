@@ -4,18 +4,17 @@ import {
   CHATROOM_EVENT_EN,
   DASHED_DAY_EN,
   DAY_SEPARATOR,
-  MEMBER_EVENT,
-  ROOM_TITLE,
-  SAVED_AT,
-  SAVED_AT_EN,
-  SP,
   hour24,
   isOwnMemberEvent,
   localTs,
+  MEMBER_EVENT,
   monthFromEnglish,
-  parseSavedAt,
   pastedLines,
+  ROOM_TITLE,
   roomNameFrom,
+  SAVED_AT,
+  SAVED_AT_EN,
+  SP,
   splitLines,
 } from "./common";
 
@@ -31,9 +30,7 @@ const BOT_ADDED = /^\S.{0,60}?님이 (.+)[을를] 추가했습니다\.$/;
 
 /**
  * The desktop export carries the date only on separator lines, so the scanner
- * has to hold the current day. v1 split the whole file on the literal
- * `"\n--------------- 20"`, which hardcoded the century and depended on a
- * `slice(0, 34)` prefix check that shifts with two-digit months.
+ * has to hold the current day.
  */
 export function parsePcTxt(text: string): ParseResult {
   const lines = splitLines(text);
@@ -56,7 +53,6 @@ export function parsePcTxt(text: string): ParseResult {
 
   const messages: RawMessage[] = [];
   let skippedLines = 0;
-  let savedAt: number | null = null;
 
   let year = 0;
   let month = 0;
@@ -108,15 +104,13 @@ export function parsePcTxt(text: string): ParseResult {
       continue;
     }
 
-    const saved = SAVED_AT.exec(line) ?? SAVED_AT_EN.exec(line);
-    if (saved !== null) {
+    if (SAVED_AT.test(line) || SAVED_AT_EN.test(line)) {
       // Hand-concatenated part-files: close the open message and take the
       // room-title line back off it.
       if (openParts !== null && openParts.length > 1 && ROOM_TITLE.test(openParts.at(-1)!)) {
         openParts.pop();
       }
       flush();
-      if (savedAt === null) savedAt = parseSavedAt(saved[1]);
       continue;
     }
 
@@ -134,7 +128,6 @@ export function parsePcTxt(text: string): ParseResult {
   return {
     format: "pc-txt",
     roomName: roomNameFrom(lines[0]),
-    savedAt,
     messages,
     skippedLines,
   };

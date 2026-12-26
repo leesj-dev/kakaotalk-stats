@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildCorpus,
-  classify,
-  detectFormat,
-  Kind,
-  parseWithFormat,
-} from "../src/parser";
 import { buildReport, createRuleTokenizer } from "../src/analysis";
+import { classify, detectFormat, Kind, parseWithFormat } from "../src/parser";
 import { IOS_EN } from "./fixtures";
+import { corpusOf } from "./helpers";
 
 describe("English iOS export", () => {
   const result = parseWithFormat(IOS_EN, "ios-en");
@@ -82,9 +77,9 @@ describe("English words", () => {
       speaker: k % 2 === 0 ? "가온" : "나린",
       text: lines[k % lines.length],
     }));
-    const corpus = buildCorpus([{ format: "ios-en", roomName: null, savedAt: null, messages, skippedLines: 0 }], { roomId: "en", roomName: "en" });
+    const corpus = corpusOf(messages, "ios-en");
     const { top } = buildReport(corpus, { tokenizer: createRuleTokenizer() }).words!;
-    // `Oh`/`oh`/`OH` used to take three of the top twenty slots between them.
+    // `Oh`/`oh`/`OH` are one word, not three of the top twenty.
     const folded = top.map((w) => w.word.toLowerCase());
     expect(folded).toContain("pizza");
     expect(new Set(folded).size).toBe(folded.length);

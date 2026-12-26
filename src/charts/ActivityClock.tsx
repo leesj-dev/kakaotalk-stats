@@ -1,15 +1,16 @@
 import { useMemo } from "react";
-import { useMeasure } from "./useMeasure";
+import { sum } from "../analysis";
+import { formatCount, formatPercent } from "../format";
 import { TipRows, Tooltip } from "./Tooltip";
+import { useMeasure } from "./useMeasure";
 import { useTooltip } from "./useTooltip";
 
-export interface ActivityClockProps {
+interface ActivityClockProps {
   /** 24 values, index = hour of day. */
   byHour: Uint32Array;
-  /** Optional per-speaker breakdown for the tooltip: [hour * speakers + s]. */
-  bySpeaker?: Uint32Array;
-  speakerNames?: string[];
-  speakerColors?: string[];
+  /** For the tooltip: [hour * speakers + s]. */
+  bySpeaker: Uint32Array;
+  speakers: Array<{ label: string; color: string }>;
 }
 
 const TAU = Math.PI * 2;
@@ -21,17 +22,12 @@ const TAU = Math.PI * 2;
  * 0시 are neighbours — which for a chat log is precisely where the interesting
  * part is.
  */
-export function ActivityClock({
-  byHour,
-  bySpeaker,
-  speakerNames,
-  speakerColors,
-}: ActivityClockProps) {
+export function ActivityClock({ byHour, bySpeaker, speakers }: ActivityClockProps) {
   const [ref, width] = useMeasure<HTMLDivElement>();
-  const { tip, show, hide } = useTooltip();
+  const { tip, show, hide } = useTooltip(ref);
 
   const max = useMemo(() => Math.max(1, ...byHour), [byHour]);
-  const total = useMemo(() => byHour.reduce((a, b) => a + b, 0), [byHour]);
+  const total = useMemo(() => sum(byHour), [byHour]);
 
   const size = Math.max(220, Math.min(360, width));
   const cx = size / 2;
@@ -73,29 +69,19 @@ export function ActivityClock({
             fill="var(--c-ink)"
             fillOpacity={0.25 + 0.75 * (value / max)}
             onMouseEnter={(e) => {
-              const box = ref.current?.getBoundingClientRect();
-              if (box === undefined) return;
-              const rows =
-                bySpeaker !== undefined && speakerNames !== undefined
-                  ? speakerNames
-                      .map((name, s) => ({
-                        label: name,
-                        value: `${bySpeaker[hour * speakerNames.length + s].toLocaleString("ko-KR")}개`,
-                        color: speakerColors?.[s],
-                        raw: bySpeaker[hour * speakerNames.length + s],
-                      }))
-                      .filter((r) => r.raw > 0)
-                      .sort((a, b) => b.raw - a.raw)
-                  : [];
+              const rows = speakers
+                .map(({ label, color }, s) => ({ label, color, raw: bySpeaker[hour * speakers.length + s] }))
+                .filter((r) => r.raw > 0)
+                .sort((a, b) => b.raw - a.raw)
+                .map(({ raw, ...row }) => ({ ...row, value: `${formatCount(raw)}개` }));
               show(
-                e.clientX - box.left,
-                e.clientY - box.top,
+                e,
                 <TipRows
                   heading={`${hour}시`}
                   rows={[
                     {
                       label: "합계",
-                      value: `${value.toLocaleString("ko-KR")}개 (${((value / total) * 100).toFixed(1)}%)`,
+                      value: `${formatCount(value)}개 (${formatPercent(value / total, 1)})`,
                     },
                     ...rows,
                   ]}

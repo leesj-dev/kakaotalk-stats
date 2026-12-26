@@ -1,7 +1,8 @@
-import type { BuzzReport, BuzzWord } from "../analysis";
+import { crazesOf, type BuzzReport, type BuzzWord } from "../analysis";
+import { monthTicks } from "../charts/scale";
 import { useMeasure } from "../charts/useMeasure";
-import { monthTicks } from "./format";
-import { count } from "./useSpeakers";
+import { formatCount } from "../format";
+import { Empty } from "./Section";
 
 const LANE = 114;
 const BUBBLE = 104;
@@ -57,14 +58,10 @@ export function BuzzTimeline({ buzz, onSelect }: { buzz: BuzzReport; onSelect: (
   const [ref, width] = useMeasure<HTMLDivElement>();
   const periods = buzz.periods;
   const now = new Set(buzz.current);
-  const words = [...buzz.current, ...buzz.past].sort((a, b) => b.score - a.score).slice(0, SHOWN);
+  const words = crazesOf(buzz).sort((a, b) => b.score - a.score).slice(0, SHOWN);
 
   if (periods === null || (words.length === 0 && buzz.topics.length === 0)) {
-    return (
-      <p className="rounded-2xl bg-paper-deep px-5 py-6 text-[0.9375rem] text-ink-2">
-        {periods === null ? "6주 이상의 대화가 필요합니다." : "찾은 유행어가 없습니다."}
-      </p>
-    );
+    return <Empty>{periods === null ? "6주 이상의 대화가 필요합니다." : "찾은 유행어가 없습니다."}</Empty>;
   }
 
   const P = periods.keys.length;
@@ -104,7 +101,7 @@ export function BuzzTimeline({ buzz, onSelect }: { buzz: BuzzReport; onSelect: (
           >
             <strong className="text-[1.1875rem] font-extrabold tracking-[-0.01em]">{word.word}</strong>
             <span className={["text-[0.8125rem]", current && inside ? "text-now-ink-2" : "text-ink-3"].join(" ")}>
-              {count(word.total)}번
+              {formatCount(word.total)}번
             </span>
           </span>
         );
@@ -113,7 +110,7 @@ export function BuzzTimeline({ buzz, onSelect }: { buzz: BuzzReport; onSelect: (
             key={word.stem}
             type="button"
             onClick={() => onSelect(word.word)}
-            aria-label={`${word.word}, ${count(word.total)}번, ${word.people.length}명${current ? ", 지금 유행" : ""}`}
+            aria-label={`${word.word}, ${formatCount(word.total)}번, ${word.people.length}명${current ? ", 지금 유행" : ""}`}
             className="absolute block text-left"
             style={{ left, width: own, top: 32 + (compact ? row * 83 : lane * LANE), height: compact ? 72 : BUBBLE }}
           >

@@ -17,7 +17,7 @@ function workerCount(): number {
 /** Batches a worker holds at a time, so that it never waits for the next one. */
 const IN_HAND = 3;
 
-export interface NounPool {
+interface NounPool {
   /**
    * Each distinct text is handed to `store` once. Returns early on any failure:
    * whatever was not stored is read by the caller's own analyser later.

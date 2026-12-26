@@ -1,10 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildReport, buildView, createTokenizer, fullRange, lookupWord, scan, type BuzzReport, type Report, type Tokenizer } from "../src/analysis";
-import { buildCorpus, type Corpus, type RawMessage } from "../src/parser";
+import {
+  buildReport,
+  buildView,
+  createTokenizer,
+  fullRange,
+  lookupWord,
+  scan,
+  type BuzzReport,
+  type Report,
+  type Tokenizer,
+} from "../src/analysis";
+import type { Corpus, RawMessage } from "../src/parser";
+import { corpusOf } from "./helpers";
 
 /**
  * A year of ordinary chatter with crazes planted at known months, so the answer
- * is known. v2 found none of the group's words here.
+ * is known.
  */
 const PEOPLE = ["가온", "나래", "다솜", "라온"];
 const NOUNS = "학교 회사 점심 저녁 커피 버스 영화 게임 운동 과제 도서관 친구 날씨 주말 병원 치킨 노래 축구 신발 가방".split(" ");
@@ -54,10 +65,7 @@ describe("buzzwords", () => {
       { forms: ["제주도", "제주도에서"], from: 5, to: 5 },
       { forms: ["뿌엥"], from: 7, to: 9, who: ["가온"] },
     ]);
-    corpus = buildCorpus(
-      [{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }],
-      { roomId: "t", roomName: "t" },
-    );
+    corpus = corpusOf(messages);
     report = buildReport(corpus, { tokenizer });
     buzz = report.buzz!;
   });

@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildCorpus, parseWithFormat } from "../src/parser";
 import { buildReport, createTokenizer } from "../src/analysis";
+import { buildCorpus, parseWithFormat } from "../src/parser";
 
 const GOLDEN = new URL("../build/testChat.txt", import.meta.url);
 
 /**
  * The whole pipeline on the largest real input available, with a wall-clock
- * budget. v1 did this synchronously on the main thread; the budget here is what
+ * budget: what
  * the worker has to stay inside for the progress bar to feel honest.
  */
 describe.skipIf(!existsSync(GOLDEN))("end-to-end on 310k messages", () => {
@@ -27,7 +27,6 @@ describe.skipIf(!existsSync(GOLDEN))("end-to-end on 310k messages", () => {
     const report = buildReport(corpus, { tokenizer });
     const t3 = performance.now();
 
-    // eslint-disable-next-line no-console
     console.log(
       [
         `  parse    ${(t1 - t0).toFixed(0)}ms  (${corpus.n.toLocaleString()} messages)`,

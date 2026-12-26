@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Report } from "../analysis";
-import { dayIndex, dayIndexToTs, DAY_MS } from "../analysis/dates";
-import { formatSpan, longDay } from "../report/format";
+import { DAY_MS, dayIndex, dayIndexToTs, type Report } from "../analysis";
+import { formatLongDay, formatSpan } from "../format";
 import { useSession } from "../store/session";
 import * as worker from "../worker/client";
 import type { SpeakerSummary } from "../worker/client";
@@ -109,7 +108,7 @@ function DateFilter({
             setStart(toInput(s));
             setEnd(toInput(e));
           }}
-          format={longDay}
+          format={formatLongDay}
         />
         {[
           { label: "시작", value: start, set: setStart },

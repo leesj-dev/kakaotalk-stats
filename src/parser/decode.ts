@@ -1,10 +1,6 @@
 /**
  * Turn export bytes into text.
  *
- * v1 read the file as a base64 data URL, `atob`'d it, then `.split("")` into an
- * array of one-character strings — hundreds of megabytes of garbage for a 19 MB
- * file, all on the main thread. Reading the ArrayBuffer directly skips all of it.
- *
  * Modern exports are UTF-8. Older Windows ones are CP949, which is why the
  * strict decode gets a second attempt rather than producing 뷁-soup.
  */

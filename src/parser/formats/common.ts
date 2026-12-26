@@ -165,7 +165,7 @@ export function hour24(meridiem: string | undefined, hour12: number): number {
 }
 
 /** 12-hour clock → 24-hour. 12 AM → 0, 12 PM → 12. */
-export function hour24En(meridiem: string, hour12: number): number {
+function hour24En(meridiem: string, hour12: number): number {
   const h = hour12 % 12;
   return meridiem.toUpperCase() === "AM" ? h : h + 12;
 }
@@ -218,7 +218,7 @@ export function roomNameFrom(line: string | undefined): string | null {
   return name ? name : null;
 }
 
-export const MONTHS_EN = [
+const MONTHS_EN = [
   "jan",
   "feb",
   "mar",
@@ -241,7 +241,7 @@ export function monthFromEnglish(name: string): number {
 }
 
 /** `저장한 날짜 : 2023-05-29 22:35:19` → epoch ms, or null if unparseable. */
-export function parseSavedAt(value: string): number | null {
+function parseSavedAt(value: string): number | null {
   const english = new RegExp(
     `^([A-Za-z]{3,9})\\.? (\\d{1,2}), (\\d{4}) at (\\d{1,2}):(\\d{2})(?:${SP}(AM|PM))?$`,
   ).exec(value);
@@ -274,9 +274,7 @@ export function parseSavedAt(value: string): number | null {
 /**
  * Split `홍길동 : 안녕 : 하세요` into author and body at the FIRST separator.
  * Returns null when the line names no author, which is how every txt-format
- * system line looks. v1 destructured this into two variables and called
- * `.split` on the resulting `undefined`, which threw and aborted the whole
- * analysis on the first `님을 초대했습니다` line.
+ * system line looks.
  */
 export function splitAuthor(rest: string): { speaker: string; text: string } | null {
   const at = rest.indexOf(" : ");

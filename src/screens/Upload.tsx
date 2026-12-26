@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { dayIndex } from "../analysis/dates";
+import { dayIndex } from "../analysis";
 import { Segmented } from "../components/Segmented";
-import { formatSpan } from "../report/format";
+import { formatCount, formatSpan } from "../format";
 import { useSession } from "../store/session";
 
 const ACCEPT = ".txt,.csv,.zip";
@@ -169,46 +169,53 @@ export function Upload() {
               {rooms.map((room) => (
                 <li key={room.roomId} className="rounded-[1.25rem] bg-paper-deep transition-colors hover:bg-paper-inset">
                   <div className="flex items-center pr-2">
-                  <button type="button" onClick={() => void openRoom(room.roomId)} className="flex min-w-0 flex-1 items-center justify-between gap-4 rounded-[1.25rem] py-4 pl-5 pr-2 text-left">
-                    <span className="min-w-0">
-                      <span className="block truncate text-[1.0625rem] font-semibold">{room.roomName}</span>
-                      <span className="mt-0.5 block text-sm text-ink-3">{room.speakers.length}명, {formatSpan(dayIndex(room.firstTs), dayIndex(room.lastTs))}{room.unsaved === true && ", 저장되지 않음"}</span>
-                    </span>
-                    <span className="tnum shrink-0 text-[0.9375rem] text-ink-2">{room.messages.toLocaleString("ko-KR")}개</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${room.roomName}에 새 파일 추가`}
-                    title="새 파일 추가"
-                    disabled={busy !== null}
-                    onClick={() => choose(room.roomId)}
-                    className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-ink"
-                  >
-                    <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-                      <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" d="M10 4v12M4 10h12" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${room.roomName} 삭제`}
-                    onClick={() => {
-                      if (confirm(`‘${room.roomName}’ 대화를 이 브라우저에서 삭제할까요?`)) void removeRoom(room.roomId);
-                    }}
-                    className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-danger"
-                  >
-                    <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-                      <path
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M3.5 5.5h13M8 5.5V3.8c0-.4.3-.8.8-.8h2.4c.5 0 .8.4.8.8v1.7M5.2 5.5l.7 10c0 .8.7 1.5 1.5 1.5h5.2c.8 0 1.5-.7 1.5-1.5l.7-10"
-                      />
-                    </svg>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => void openRoom(room.roomId)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-4 rounded-[1.25rem] py-4 pl-5 pr-2 text-left"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[1.0625rem] font-semibold">{room.roomName}</span>
+                        <span className="mt-0.5 block text-sm text-ink-3">
+                          {room.speakers.length}명, {formatSpan(dayIndex(room.firstTs), dayIndex(room.lastTs))}
+                          {room.unsaved && ", 저장되지 않음"}
+                        </span>
+                      </span>
+                      <span className="tnum shrink-0 text-[0.9375rem] text-ink-2">{formatCount(room.messages)}개</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${room.roomName}에 새 파일 추가`}
+                      title="새 파일 추가"
+                      disabled={busy !== null}
+                      onClick={() => choose(room.roomId)}
+                      className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-ink"
+                    >
+                      <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+                        <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" d="M10 4v12M4 10h12" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${room.roomName} 삭제`}
+                      onClick={() => {
+                        if (confirm(`‘${room.roomName}’ 대화를 이 브라우저에서 삭제할까요?`)) void removeRoom(room.roomId);
+                      }}
+                      className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-danger"
+                    >
+                      <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+                        <path
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M3.5 5.5h13M8 5.5V3.8c0-.4.3-.8.8-.8h2.4c.5 0 .8.4.8.8v1.7M5.2 5.5l.7 10c0 .8.7 1.5 1.5 1.5h5.2c.8 0 1.5-.7 1.5-1.5l.7-10"
+                        />
+                      </svg>
+                    </button>
                   </div>
-                  {room.outdated === true && (
+                  {room.outdated && (
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-4 text-sm text-ink-2">
                       <p>대화를 읽는 방식이 바뀌었습니다. 파일을 다시 올리면 반영됩니다.</p>
                       <button type="button" disabled={busy !== null} onClick={() => choose(room.roomId)} className="btn bg-raised">

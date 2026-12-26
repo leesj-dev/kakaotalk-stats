@@ -4,15 +4,10 @@ import { JOSA_SUFFIXES, KEEP_SINGLE, PROTECTED_NOUNS, STOPWORDS } from "./stopwo
 /**
  * Korean word extraction.
  *
- * This is the fix for the complaint that drove the rewrite. v1's entire
- * tokenizer was one line — `message.split(" ")` — so 학교, 학교에, 학교에서,
- * 학교가 and 학교는 were five separate entries in the keyword chart, and
- * punctuation rode along with every word.
- *
- * Here a morphological analyser (garu-ko, MIT, ~1.8 MB of WASM + model) segments
- * the text and we keep only the noun morphemes. If the WASM fails to load —
- * old browser, blocked asset, whatever — a rule-based particle stripper takes
- * over so the feature degrades instead of disappearing.
+ * A morphological analyser (garu-ko, MIT, ~1.8 MB of WASM + model) segments the
+ * text and we keep only the noun morphemes, so 학교, 학교에 and 학교는 count as one
+ * word. If the WASM fails to load (old browser, blocked asset), a rule-based
+ * particle stripper takes over so the feature degrades instead of disappearing.
  */
 
 /**
@@ -34,9 +29,9 @@ export interface Tokenizer {
    */
   lexicon(word: string): "noun" | "ordinary" | "new";
   /**
-   * Given a word that takes noun particles or 하다: does the analyser miss it, or break
-   * it up? `certain` evidence means that
-   * a predicate reading (비피시이오 as 비피시 + 이오) is overruled. Absent on a tokenizer that has no analyser. See `roomWords.ts`.
+   * Given a word that takes noun particles or 하다: does the analyser miss it, or
+   * break it up? `certain` evidence overrules a predicate reading (비피시이오 as
+   * 비피시 + 이오). Absent on a tokenizer that has no analyser. See `roomWords.ts`.
    */
   breaksNoun?(word: string, evidence: NounEvidence): boolean;
   /**
@@ -47,6 +42,15 @@ export interface Tokenizer {
   /** Drop the cache and free the WASM instance. */
   release(): void;
 }
+
+/** Reads the nouns of message `i`, whose words are `text`. */
+export interface NounReader {
+  readonly mode: Tokenizer["mode"];
+  nouns(text: string, i: number): readonly string[];
+}
+
+/** Spelled without regard to spacing or case. */
+export const closeUp = (text: string) => text.replace(/\s+/g, "").toLowerCase();
 
 /** `#@이름#`, `#@기타#`, `#@계정#` … KakaoTalk's own anonymiser output. */
 const ANON_TOKEN = /#@[^#]{0,24}#/g;
@@ -63,8 +67,8 @@ const JAMO_RUN = /[ㄱ-ㆎ]+/g;
 const NUMERIC = /^[\d.,%]+$/;
 
 /**
- * Strip the things that are never words before the analyser sees them. v1 fed
- * `#@이름#가` straight into its keyword counts.
+ * Strip the things that are never words before the analyser sees them, such as
+ * the `#@이름#` of an anonymised export.
  */
 export function normalizeForTokens(text: string, opts: { keepJamo?: boolean } = {}): string {
   const out = withoutEmails(text.replace(ANON_TOKEN, " ").replace(URL_LIKE, " "))
@@ -252,6 +256,7 @@ export async function createTokenizer(): Promise<Tokenizer> {
   try {
     const { Garu } = await import("garu-ko");
     const garu = await Garu.load();
+    const keepWhole = () => garu.addUserWords(ALWAYS_WHOLE.map((surface) => ({ surface, pos: "NNG" as const })));
     // `analyze` is typed as returning N-best results when topN > 1; we never
     // pass topN, so the single-result branch is the only one reachable.
     const analyze = (text: string) =>
@@ -330,7 +335,7 @@ export async function createTokenizer(): Promise<Tokenizer> {
         },
         learn(words) {
           garu.clearUserWords();
-          garu.addUserWords(ALWAYS_WHOLE.map((surface) => ({ surface, pos: "NNG" as const })));
+          keepWhole();
           const nouns = words.filter(isNounLike);
           taught = new Set(nouns);
           garu.addUserWords(nouns.map((surface) => ({ surface, pos: "NNP" as const })));
@@ -338,7 +343,7 @@ export async function createTokenizer(): Promise<Tokenizer> {
         dispose: () => garu.destroy(),
       },
     );
-    garu.addUserWords(ALWAYS_WHOLE.map((surface) => ({ surface, pos: "NNG" as const })));
+    keepWhole();
     return tokenizer;
   } catch {
     return createRuleTokenizer();

@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
 import { chord as chordLayout, ribbon as ribbonGenerator } from "d3-chord";
+import { useMemo, useState } from "react";
 import { RING_SIDE, RING_TOP, ringDiameter } from "./scale";
 import { useMeasure } from "./useMeasure";
 
-export interface ChordProps {
+interface ChordProps {
   names: string[];
   colors: string[];
   /** row-major N×N reply counts. */

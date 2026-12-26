@@ -2,17 +2,16 @@ import type { ParseResult, RawMessage, SourceFormat } from "../types";
 import {
   BARE_DAY,
   BARE_SYSTEM_LINE,
-  DAY_SEPARATOR,
-  ROOM_TITLE,
-  SAVED_AT,
-  SP,
   dateLeading,
+  DAY_SEPARATOR,
   dayOpening,
   hour24,
   localTs,
   pastedLines,
-  parseSavedAt,
+  ROOM_TITLE,
   roomNameFrom,
+  SAVED_AT,
+  SP,
   splitAuthor,
   splitLines,
 } from "./common";
@@ -36,10 +35,8 @@ const timeOf = (m: RegExpExecArray) => localTs(+m[1], +m[2], +m[3], hour24(m[4],
 const isDaySeparator = (line: string) => DAY_SEPARATOR.test(line) || BARE_DAY.test(line);
 
 /**
- * v1 welded continuation lines on by running a global negative-lookahead regex
- * across the entire 19 MB string. This walks lines instead: a line that matches
- * the anchor opens a new message, anything else belongs to the message above it.
- * Same semantics, bounded memory, and it can report what it skipped.
+ * A line that matches the anchor opens a new message; anything else belongs to
+ * the message above it.
  */
 export function parseDatedTxt(
   text: string,
@@ -50,7 +47,6 @@ export function parseDatedTxt(
   const pasted = pastedLines(text, lines, anchor, { timeOf, bodyOf: (m) => splitAuthor(m[8])?.text ?? "" });
   const messages: RawMessage[] = [];
   let skippedLines = 0;
-  let savedAt: number | null = null;
 
   // Continuation lines are appended to this buffer, then flushed as one message.
   let openTs = 0;
@@ -75,7 +71,7 @@ export function parseDatedTxt(
       const rest = m[8];
       const split = m[7] === ":" ? null : splitAuthor(rest);
       if (split === null) {
-        // A dated line with no author is a system notice. v1 crashed here.
+        // A dated line with no author is a system notice.
         openSpeaker = null;
         openParts = [rest];
       } else {
@@ -104,15 +100,13 @@ export function parseDatedTxt(
     const day = DAY_SEPARATOR.exec(line) ?? BARE_DAY.exec(line);
     if (day !== null && (messages.length > 0 || openParts !== null)) lastTs = Math.max(lastTs, localTs(+day[1], +day[2], +day[3], 0, 0));
 
-    const saved = SAVED_AT.exec(line);
-    if (saved !== null) {
+    if (SAVED_AT.test(line)) {
       // A header line here means the user concatenated part-files by hand. Close
       // the open message and take the room-title line back off it.
       if (openParts !== null && openParts.length > 1 && ROOM_TITLE.test(openParts.at(-1)!)) {
         openParts.pop();
       }
       flush();
-      if (savedAt === null) savedAt = parseSavedAt(saved[1]);
       continue;
     }
 
@@ -147,7 +141,6 @@ export function parseDatedTxt(
   return {
     format,
     roomName: roomNameFrom(lines[0]),
-    savedAt,
     messages,
     skippedLines,
   };

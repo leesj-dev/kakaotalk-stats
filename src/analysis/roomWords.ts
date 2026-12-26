@@ -1,8 +1,8 @@
 import { messageText } from "../parser";
 import { isClosed, isPredicate, plainEndings } from "./endings";
-import { eachWord, standsAlone, wordIndexOf } from "./buzz";
 import type { Tokenizer } from "./tokenize";
 import type { View } from "./view";
+import { eachWord, standsAlone, wordIndexOf } from "./wordIndex";
 
 /**
  * Words this room uses all the time that the analyser breaks up or misses.
