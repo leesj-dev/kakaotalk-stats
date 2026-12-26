@@ -1,5 +1,4 @@
-import { messageText } from "../parser";
-import { isOwnWords, nameKeys, standsAlone, unitsOf } from "./buzz";
+import { nameKeys, standsAlone, wordIndexOf } from "./buzz";
 import { dayIndex, DAY_MS } from "./dates";
 import type { Tokenizer } from "./tokenize";
 import type { View } from "./view";
@@ -49,29 +48,26 @@ const DAILY_CAP = 3;
 const KEPT = 60;
 
 export function analyzeInfluence(view: View, speakerCount: number, tokenizer: Tokenizer): InfluenceReport {
-  const { idx, corpus } = view;
+  const { corpus } = view;
   const S = speakerCount;
 
   // Messages are numbered per person, so "how much had they written by then"
   // is a subtraction.
   const written = new Uint32Array(S);
-  const uses = new Map<string, number[]>();
-  const own: number[] = [];
+  const { own, start, words, vocabulary } = wordIndexOf(view);
+  const days = Int32Array.from(own, (i) => dayIndex(corpus.ts[i]));
+  /** by word, the messages it is in; a hole for one that does not stand alone */
+  const usesOf = vocabulary.map((word): number[] | null => (standsAlone(word) ? [] : null));
   const rank: number[] = [];
   /** person → positions in `own` */
   const mine: number[][] = Array.from({ length: S }, () => []);
-  for (const i of idx) {
-    if (!isOwnWords(corpus, i)) continue;
-    const s = corpus.speaker[i];
-    const at = own.length;
-    own.push(i);
+  for (let at = 0; at < own.length; at++) {
+    const s = corpus.speaker[own[at]];
     rank.push(written[s]++);
     mine[s].push(at);
-    for (const word of new Set(unitsOf(messageText(corpus, i)).words)) {
-      if (!standsAlone(word)) continue;
-      const list = uses.get(word);
-      if (list === undefined) uses.set(word, [at]);
-      else list.push(at);
+    for (let t = start[at]; t < start[at + 1]; t++) {
+      const list = usesOf[words[t]];
+      if (list !== null && list[list.length - 1] !== at) list.push(at);
     }
   }
   /** how many messages `s` had written before position `at` */
@@ -88,14 +84,15 @@ export function analyzeInfluence(view: View, speakerCount: number, tokenizer: To
 
   const names = nameKeys(corpus.speakers);
   const found: Array<Adoption & { first: number }> = [];
-  for (const [word, all] of uses) {
-    if (all.length < MIN_HEARD + MIN_USES || names.has(word)) continue;
+  for (const [id, all] of usesOf.entries()) {
+    const word = vocabulary[id];
+    if (all === null || all.length < MIN_HEARD + MIN_USES || names.has(word)) continue;
 
     const bySpeaker = new Map<number, number[]>();
     let day = -1;
     const today = new Map<number, number>();
     for (const at of all) {
-      const d = dayIndex(corpus.ts[own[at]]);
+      const d = days[at];
       if (d !== day) {
         day = d;
         today.clear();
@@ -112,7 +109,7 @@ export function analyzeInfluence(view: View, speakerCount: number, tokenizer: To
 
     for (const [to, taken] of bySpeaker) {
       if (taken.length < MIN_USES) continue;
-      if (new Set(taken.map((at) => dayIndex(corpus.ts[own[at]]))).size < MIN_DAYS) continue;
+      if (new Set(taken.map((at) => days[at])).size < MIN_DAYS) continue;
       const first = taken[0];
       const ts = corpus.ts[own[first]];
 

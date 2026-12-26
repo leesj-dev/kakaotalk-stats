@@ -35,10 +35,10 @@ import {
   type Tokenizer,
   type YearsReport,
 } from "../analysis";
-import { indexedNouns, unreadTexts } from "../analysis/nouns";
-import { roomNouns, STAGE_BUZZ, STAGE_WORDS } from "../analysis/report";
+import { hasNouns, indexedNouns, unreadTexts } from "../analysis/nouns";
+import { groundwork, roomNouns, STAGE_BUZZ, STAGE_WORDS, type Groundwork } from "../analysis/report";
 import * as db from "./db";
-import { readNouns } from "./nounPool";
+import { openNounPool } from "./nounPool";
 import type { Origin, RoomMeta } from "./db";
 
 /**
@@ -176,21 +176,33 @@ async function analyze(
   const roster = buildRoster(corpus, excluded);
   const morph = tokenizer.mode === "morph";
   let wordsRead = false;
+  let ready: Groundwork | undefined;
   if (morph) {
     progress?.({ stage: STAGE_BUZZ, done: 0, total: 1 });
-    const index = roomNouns(corpus, tokenizer, roster.excluded);
-    const unread = unreadTexts(buildView(corpus, range ?? fullRange(corpus), roster.excluded), index);
-    await readNouns(
-      [...unread.keys()],
-      index.words,
-      (text, nouns) => {
-        for (const i of unread.get(text)!) index.lists[i] = nouns;
-      },
-      (done, total) => {
-        wordsRead = true;
-        progress?.({ stage: STAGE_WORDS, done, total });
-      },
-    );
+    const view = buildView(corpus, range ?? fullRange(corpus), roster.excluded);
+    // A room read before has few holes left, if any; that is only known afterwards.
+    let pool = hasNouns(corpus) ? null : openNounPool(view.idx.length);
+    try {
+      const index = roomNouns(corpus, tokenizer, roster.excluded);
+      const unread = unreadTexts(view, index);
+      pool ??= openNounPool(unread.size);
+      const reading = pool?.read(
+        [...unread.keys()],
+        index.words,
+        (text, nouns) => {
+          for (const i of unread.get(text)!) index.lists[i] = nouns;
+        },
+        (done, total) => {
+          wordsRead = true;
+          progress?.({ stage: STAGE_WORDS, done, total });
+        },
+      );
+      // This core has nothing to do meanwhile but hand out the next batch.
+      if (reading !== undefined) ready = await finishBetweenMessages(groundwork(corpus, { range, roster, tokenizer }));
+      await reading;
+    } finally {
+      pool?.close();
+    }
   }
   return buildReport(corpus, {
     range,
@@ -206,7 +218,15 @@ async function analyze(
       if (wordsRead && stage === STAGE_WORDS) return;
       progress?.({ stage, done, total });
     },
-  });
+  }, ready);
+}
+
+async function finishBetweenMessages<T>(steps: Generator<void, T>): Promise<T> {
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve));
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
 }
 
 /** An analysis made without the morphological analyser is shown but not kept. */

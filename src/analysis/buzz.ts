@@ -110,33 +110,76 @@ const LAUGHTER = /[ㅋㅎㅠㅜㅡ]+/g;
 const CHUNK = /[\p{L}\p{N}]+/gu;
 const NUMBERISH = /^\d+[가-힣]{0,2}$/;
 
-interface Units {
-  /** eojeols, as written */
-  words: string[];
-  /** neighbouring eojeols closed up, so `폼 미쳤다` and `폼미쳤다` are one */
-  pairs: Array<[string, string]>;
-}
-
-export function unitsOf(text: string): Units {
-  const words: string[] = [];
-  const pairs: Array<[string, string]> = [];
+/**
+ * Every eojeol as written. `joined` when it follows the one before it directly:
+ * the two closed up make `폼 미쳤다` and `폼미쳤다` one.
+ */
+export function eachWord(text: string, visit: (word: string, joined: boolean) => void): void {
   const body = normalizeForTokens(text, { keepJamo: true }).replace(LAUGHTER, " \n ");
 
   for (const line of body.split(/[\n.,!?~…;:()[\]"“”]+/)) {
-    let previous: string | null = null;
-    for (const match of line.matchAll(CHUNK)) {
-      const word = match[0].toLowerCase();
+    let joined = false;
+    for (const [chunk] of line.matchAll(CHUNK)) {
+      const word = chunk.toLowerCase();
       if (NUMBERISH.test(word)) {
-        previous = null;
+        joined = false;
         continue;
       }
-      words.push(word);
-      if (previous !== null) pairs.push([previous, word]);
-      previous = word;
+      visit(word, joined);
+      joined = true;
     }
   }
-  return { words, pairs };
 }
+
+/** The words of every message in a view that is somebody's own. */
+export interface WordIndex {
+  /** the messages, ascending */
+  own: Uint32Array;
+  /** `words` of `own[k]` are `start[k]` to `start[k + 1]` */
+  start: Uint32Array;
+  /** offsets into `vocabulary` */
+  words: Uint32Array;
+  joined: Uint8Array;
+  vocabulary: string[];
+}
+
+function indexWords(view: View): WordIndex {
+  const { idx, corpus } = view;
+  const own = idx.filter((i) => isOwnWords(corpus, i));
+  const start = new Uint32Array(own.length + 1);
+  const words: number[] = [];
+  const joined: number[] = [];
+  const idOf = new Map<string, number>();
+  for (let k = 0; k < own.length; k++) {
+    eachWord(messageText(corpus, own[k]), (word, follows) => {
+      let id = idOf.get(word);
+      if (id === undefined) idOf.set(word, (id = idOf.size));
+      words.push(id);
+      joined.push(follows ? 1 : 0);
+    });
+    start[k + 1] = words.length;
+  }
+  return { own, start, words: Uint32Array.from(words), joined: Uint8Array.from(joined), vocabulary: [...idOf.keys()] };
+}
+
+/**
+ * What was last worked out for a room. A report over the whole history asks
+ * three times over: for the words to teach the analyser, for the crazes
+ * themselves, and for who took a word up from whom.
+ */
+const latest = new WeakMap<Corpus, { idx: Uint32Array; words: WordIndex; crazes?: Crazes }>();
+
+function workOf(view: View) {
+  const { corpus, idx } = view;
+  let work = latest.get(corpus);
+  if (work === undefined || work.idx.length !== idx.length || !work.idx.every((i, k) => i === idx[k])) {
+    work = { idx, words: indexWords(view) };
+    latest.set(corpus, work);
+  }
+  return work;
+}
+
+export const wordIndexOf = (view: View): WordIndex => workOf(view).words;
 
 /** One syllable or a stopword is too common to stand alone, but may open a phrase: `폼 미쳤다`. */
 export const standsAlone = (word: string) => word.length > 1 && !STOPWORDS.has(word);
@@ -255,42 +298,56 @@ interface Tally {
   forms: Map<string, number>;
 }
 
-export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport {
-  const empty: BuzzReport = { periods: null, current: [], past: [], topics: [] };
+interface Crazes {
+  periods: Periods | null;
+  /** best first */
+  words: BuzzWord[];
+}
+
+/** Every word that spiked, ordinary ones included. Needs no analyser. */
+function findCrazes(view: View, index: WordIndex): Crazes {
   const periods = buildPeriods(view);
-  if (periods === null) return empty;
+  if (periods === null) return { periods, words: [] };
 
   const { idx, corpus } = view;
+  const { own, start, words, joined, vocabulary } = index;
   const P = periods.keys.length;
   const step = periods.unit === "week" ? 7 : 1;
 
   // ---- pass 1: which written forms exist ----
-  const wordForms = new Map<string, number>();
-  const pairForms = new Map<string, { n: number; a: string; b: string }>();
-  const eachUnit = (visit: (i: number, units: Units) => void) => {
-    for (let k = 0; k < idx.length; k++) {
-      const i = idx[k];
-      if (!isOwnWords(corpus, i)) continue;
-      visit(i, unitsOf(messageText(corpus, i)));
+  const wordCounts = new Uint32Array(vocabulary.length);
+  /** by `a + b` closed up, with the halves it was first seen as */
+  const pairIds = new Map<string, number>();
+  const pairs: Array<{ n: number; a: number; b: number }> = [];
+  /** the pair each word closes */
+  const pairAt = new Int32Array(words.length).fill(-1);
+  for (let t = 0; t < words.length; t++) {
+    const b = words[t];
+    wordCounts[b]++;
+    if (joined[t] === 0) continue;
+    const a = words[t - 1];
+    const key = vocabulary[a] + vocabulary[b];
+    let id = pairIds.get(key);
+    if (id === undefined) {
+      pairIds.set(key, (id = pairs.length));
+      pairs.push({ n: 0, a, b });
     }
-  };
-  eachUnit((_, { words, pairs }) => {
-    for (const w of words) wordForms.set(w, (wordForms.get(w) ?? 0) + 1);
-    for (const [a, b] of pairs) {
-      const key = a + b;
-      const seen = pairForms.get(key);
-      if (seen === undefined) pairForms.set(key, { n: 1, a, b });
-      else seen.n++;
-    }
-  });
+    pairs[id].n++;
+    pairAt[t] = id;
+  }
 
   // A pair is a phrase only if one half is mostly said together with the other.
-  const forms = new Map([...wordForms].filter(([w]) => standsAlone(w)));
-  const phrases = new Set<string>();
-  for (const [key, { n, a, b }] of pairForms) {
+  const alone = vocabulary.map(standsAlone);
+  const forms = new Map<string, number>();
+  vocabulary.forEach((word, id) => {
+    if (alone[id]) forms.set(word, wordCounts[id]);
+  });
+  const phrases = new Map<number, string>();
+  for (const [key, id] of pairIds) {
+    const { n, a, b } = pairs[id];
     if (n < 4) continue;
-    if (n < Math.min(wordForms.get(a)!, wordForms.get(b)!) * 0.5) continue;
-    phrases.add(key);
+    if (n < Math.min(wordCounts[a], wordCounts[b]) * 0.5) continue;
+    phrases.set(id, key);
     forms.set(key, (forms.get(key) ?? 0) + n);
   }
   const stemOf = buildStems(forms);
@@ -302,12 +359,31 @@ export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport
     const stem = stemOf(form);
     stemTotals.set(stem, (stemTotals.get(stem) ?? 0) + n);
   }
+  /** the stem of a form, or null when it is too rare or a name */
+  const countable = (form: string) => {
+    const stem = stemOf(form);
+    return (stemTotals.get(stem) ?? 0) < MIN_COUNT || names.has(stem) ? null : stem;
+  };
+  const wordStems = vocabulary.map((word, id) => (alone[id] ? countable(word) : null));
+  const phraseStems = new Map([...phrases].map(([id, key]) => [id, countable(key)]));
 
   const tallies = new Map<string, Tally>();
   const daily = new Map<string, number>();
   let dailyDay = -1;
 
-  eachUnit((i, { words, pairs }) => {
+  for (let k = 0; k < own.length; k++) {
+    const here = new Map<string, string>();
+    for (let t = start[k]; t < start[k + 1]; t++) {
+      const stem = wordStems[words[t]];
+      if (stem !== null) here.set(stem, vocabulary[words[t]]);
+    }
+    for (let t = start[k]; t < start[k + 1]; t++) {
+      const stem = pairAt[t] < 0 ? null : phraseStems.get(pairAt[t]);
+      if (stem != null) here.set(stem, `${vocabulary[words[t - 1]]} ${vocabulary[words[t]]}`);
+    }
+    if (here.size === 0) continue;
+
+    const i = own[k];
     const ts = corpus.ts[i];
     const day = dayIndex(ts);
     if (day !== dailyDay) {
@@ -317,12 +393,7 @@ export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport
     const period = (periodOf(periods.unit, ts) - periods.keys[0]) / step;
     const speaker = corpus.speaker[i];
 
-    const here = new Map<string, string>();
-    for (const w of words) if (standsAlone(w)) here.set(stemOf(w), w);
-    for (const [a, b] of pairs) if (phrases.has(a + b)) here.set(stemOf(a + b), `${a} ${b}`);
-
     for (const [stem, form] of here) {
-      if ((stemTotals.get(stem) ?? 0) < MIN_COUNT || names.has(stem)) continue;
       let t = tallies.get(stem);
       if (t === undefined) {
         t = {
@@ -357,7 +428,7 @@ export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport
       if (users === undefined) t.users.set(period, (users = new Map()));
       users.set(speaker, (users.get(speaker) ?? 0) + 1);
     }
-  });
+  }
 
   // ---- score ----
   const roomSize = new Set(Array.from(idx, (i) => corpus.speaker[i])).size;
@@ -409,11 +480,18 @@ export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport
     }
   }
 
-  const recent = P - (periods.unit === "week" ? 3 : 2);
-  const out: BuzzReport = { ...empty, periods };
   found.sort((a, b) => b.score - a.score);
-  for (const word of found) {
-    if (dropped.has(word.stem)) continue;
+  return { periods, words: found.filter((word) => !dropped.has(word.stem)) };
+}
+
+export function analyzeBuzz(view: View, tokenizer: Tokenizer | null): BuzzReport {
+  const work = workOf(view);
+  const { periods, words } = (work.crazes ??= findCrazes(view, work.words));
+  const out: BuzzReport = { periods, current: [], past: [], topics: [] };
+  if (periods === null) return out;
+
+  const recent = periods.keys.length - (periods.unit === "week" ? 3 : 2);
+  for (const word of words) {
     const kind = tokenizer?.lexicon(word.stem === word.word.replaceAll(" ", "") ? word.word : word.stem) ?? "new";
     if (kind === "ordinary") continue;
     const list = kind === "noun" ? out.topics : word.until >= recent ? out.current : out.past;

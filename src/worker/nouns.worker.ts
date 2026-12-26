@@ -5,11 +5,13 @@ import { createTokenizer, type Tokenizer } from "../analysis/tokenize";
 let tokenizer: Tokenizer | null = null;
 
 const api = {
-  async start(words: string[]): Promise<void> {
+  async load(): Promise<void> {
     tokenizer = await createTokenizer();
     // A pool that disagrees with the main analyser would mix two readings of one room.
     if (tokenizer.mode !== "morph") throw new Error("analyser unavailable");
-    tokenizer.learn(words);
+  },
+  learn(words: string[]): void {
+    tokenizer!.learn(words);
   },
   nouns(texts: string[]): Array<readonly string[]> {
     return texts.map((text) => tokenizer!.nouns(text));

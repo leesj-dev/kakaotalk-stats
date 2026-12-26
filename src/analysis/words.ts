@@ -92,29 +92,19 @@ function emojiKey(segment: string): string {
   return stripped === "" ? segment : stripped;
 }
 
-function countEmoji(text: string, into: Map<string, number>): number {
-  let found = 0;
-  for (const [name] of text.matchAll(TEXT_EMOTICON)) {
-    into.set(name, (into.get(name) ?? 0) + 1);
-    found++;
-  }
+function emojiIn(text: string): string[] {
+  const found = Array.from(text.matchAll(TEXT_EMOTICON), ([name]) => name);
   if (!EMOJI.test(text)) return found;
   // Segment by grapheme so a ZWJ sequence (👩‍👩‍👧) counts as one emoji.
   const segmenter = getSegmenter();
   if (segmenter !== null) {
     for (const { segment } of segmenter.segment(text)) {
-      if (!EMOJI.test(segment) || NOT_EMOJI.test(segment)) continue;
-      const key = emojiKey(segment);
-      into.set(key, (into.get(key) ?? 0) + 1);
-      found++;
+      if (EMOJI.test(segment) && !NOT_EMOJI.test(segment)) found.push(emojiKey(segment));
     }
     return found;
   }
   for (const ch of text) {
-    if (!EMOJI.test(ch) || NOT_EMOJI.test(ch)) continue;
-    const key = emojiKey(ch);
-    into.set(key, (into.get(key) ?? 0) + 1);
-    found++;
+    if (EMOJI.test(ch) && !NOT_EMOJI.test(ch)) found.push(emojiKey(ch));
   }
   return found;
 }
@@ -165,7 +155,10 @@ export function foldCounts(counts: Map<string, number>): {
 }
 
 function topOf(counts: Map<string, number>, n: number): WordCount[] {
+  // Comparing words is slow, so only those that can make the list are sorted.
+  const least = counts.size <= n ? 0 : Float64Array.from(counts.values()).sort()[counts.size - n];
   return [...counts.entries()]
+    .filter(([, count]) => count >= least)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, n)
     .map(([word, count]) => ({ word, count }));
@@ -231,8 +224,10 @@ export function analyzeWords(
       }
     }
 
-    countEmoji(text, emojiPer[s]);
-    countEmoji(text, emojiAll);
+    for (const emoji of emojiIn(text)) {
+      emojiPer[s].set(emoji, (emojiPer[s].get(emoji) ?? 0) + 1);
+      emojiAll.set(emoji, (emojiAll.get(emoji) ?? 0) + 1);
+    }
 
     const nouns = tokenizer.nouns(text, i);
     if (nouns.length === 0) continue;

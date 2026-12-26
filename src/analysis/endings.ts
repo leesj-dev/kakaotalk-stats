@@ -48,46 +48,51 @@ const BEFORE_YO = [
   "몰라|바빠|나빠|아파|고파|려|져|네|나|에|죠|뻐|돼|줘|봐|와|든",
 ].join("|");
 
-const RULES: ReadonlyArray<[RegExp, string]> = [
-  [new RegExp(`(${BEFORE_YO})[용염욤욥여]${END}`, "g"), "$1요"],
-  [new RegExp(`(?<=[${HANGUL}])죵${END}`, "g"), "죠"],
+/** `needs`: text without any of these cannot match, and most of a chat has none. */
+type Rule = [needs: string[], from: RegExp, to: string];
+
+const RULES: readonly Rule[] = [
+  [["용", "염", "욤", "욥", "여"], new RegExp(`(${BEFORE_YO})[용염욤욥여]${END}`, "g"), "$1요"],
+  [["죵"], new RegExp(`(?<=[${HANGUL}])죵${END}`, "g"), "죠"],
   // 하셩, 해보숑. 빠숑, 비숑 and 할루시네이숑 are nouns.
-  [new RegExp(`(?<=[${HANGUL}])셩${END}`, "g"), "십시오"],
-  [new RegExp(`(?<=[하보가주오사으되시내쓰마])숑${END}`, "g"), "십시오"],
-  [new RegExp(`(?<=[하보오주으두꾸])셈${END}`, "g"), "십시오"],
+  [["셩"], new RegExp(`(?<=[${HANGUL}])셩${END}`, "g"), "십시오"],
+  [["숑"], new RegExp(`(?<=[하보가주오사으되시내쓰마])숑${END}`, "g"), "십시오"],
+  [["셈"], new RegExp(`(?<=[하보오주으두꾸])셈${END}`, "g"), "십시오"],
   // The analyser reads 가세요 as the noun 가세(家勢), and 가십시오 correctly.
-  [new RegExp(`가세요${END}`, "g"), "가십시오"],
-  [new RegExp(`(?<=[${PAST}])[슴습]당${END}`, "g"), "습니다"],
-  [new RegExp(`(?<=[${PAST}니같싶좋많없싫]|[${HANGUL}](?:한|된|는))당${END}`, "g"), "다"],
-  [new RegExp(`(?<=[${PAST}하되렇맞좋않])징${END}`, "g"), "지"],
-  [new RegExp(`(?<=[는은인한던운])뎅${END}`, "g"), "데"],
-  [new RegExp(`(?<=[${HANGUL}])넹${END}`, "g"), "네"],
-  [new RegExp(`(?<=[${FUTURE}])겡${END}`, "g"), "게"],
-  [new RegExp(`(?<=[${HANGUL}]구)낭${END}`, "g"), "나"],
-  [new RegExp(`(?<=[여러까])웡${END}`, "g"), "워"],
-  [new RegExp(`(?<=[${PAST}])슴${END}`, "g"), "음"],
+  [["가세요"], new RegExp(`가세요${END}`, "g"), "가십시오"],
+  [["당"], new RegExp(`(?<=[${PAST}])[슴습]당${END}`, "g"), "습니다"],
+  [["당"], new RegExp(`(?<=[${PAST}니같싶좋많없싫]|[${HANGUL}](?:한|된|는))당${END}`, "g"), "다"],
+  [["징"], new RegExp(`(?<=[${PAST}하되렇맞좋않])징${END}`, "g"), "지"],
+  [["뎅"], new RegExp(`(?<=[는은인한던운])뎅${END}`, "g"), "데"],
+  [["넹"], new RegExp(`(?<=[${HANGUL}])넹${END}`, "g"), "네"],
+  [["겡"], new RegExp(`(?<=[${FUTURE}])겡${END}`, "g"), "게"],
+  [["낭"], new RegExp(`(?<=[${HANGUL}]구)낭${END}`, "g"), "나"],
+  [["웡"], new RegExp(`(?<=[여러까])웡${END}`, "g"), "워"],
+  [["슴"], new RegExp(`(?<=[${PAST}])슴${END}`, "g"), "음"],
   // 수고하이소, 가이소
-  [new RegExp(`(?<=[하가보오주])이소${END}`, "g"), "십시오"],
+  [["이소"], new RegExp(`(?<=[하가보오주])이소${END}`, "g"), "십시오"],
   // Gyeongsang for 뭐라고 하니, which came back as the noun 카노.
-  [new RegExp(`(?<![${HANGUL}])[모머뭐]시?라카[노네나]${END}`, "g"), "뭐라고 하니"],
-  [new RegExp(`(?<=[${HANGUL}])라카[노네나]${END}`, "g"), "라고 하니"],
+  [["라카"], new RegExp(`(?<![${HANGUL}])[모머뭐]시?라카[노네나]${END}`, "g"), "뭐라고 하니"],
+  [["라카"], new RegExp(`(?<=[${HANGUL}])라카[노네나]${END}`, "g"), "라고 하니"],
   // 구로하죠 is 그러하죠, not a trip to 구로.
-  [/구로(?=[하해])/g, "그러"],
+  [["구로"], /구로(?=[하해])/g, "그러"],
 ];
 
 /** Written without the space, these read as 수도(首都), 중임(重任) and 적임(適任). */
-const SPACING: ReadonlyArray<[RegExp, string]> = [
-  [new RegExp(`(?<=[${FUTURE}])(?<![실필홀철탈물별줄출])수(?=도${END}|있|없)`, "g"), " 수"],
-  [new RegExp(`중(?:임|인)${END}`, "g"), " 중 "],
-  [new RegExp(`(?<=[${HANGUL}]{2})적임${END}`, "g"), "적"],
-  [new RegExp(`(?<=[${HANGUL}])에선${END}`, "g"), "에서"],
+const SPACING: readonly Rule[] = [
+  [["수"], new RegExp(`(?<=[${FUTURE}])(?<![실필홀철탈물별줄출])수(?=도${END}|있|없)`, "g"), " 수"],
+  [["중임", "중인"], new RegExp(`중(?:임|인)${END}`, "g"), " 중 "],
+  [["적임"], new RegExp(`(?<=[${HANGUL}]{2})적임${END}`, "g"), "적"],
+  [["에선"], new RegExp(`(?<=[${HANGUL}])에선${END}`, "g"), "에서"],
   // 1월인가, 팬인가보군. 인가(認可), 허인가 and 비인가 stay.
-  [new RegExp(`(?<=[${HANGUL}])(?<![허비무미])인가(?:보[${HANGUL}]*)?${END}`, "g"), " "],
+  [["인가"], new RegExp(`(?<=[${HANGUL}])(?<![허비무미])인가(?:보[${HANGUL}]*)?${END}`, "g"), " "],
   // 만원 and 분만(分娩) are nouns, 5만원 and 5분만에 are amounts.
-  [/\d[\d.,]*(?:만원|천원|억원|분만)/g, " "],
+  [["만원", "천원", "억원", "분만"], /\d[\d.,]*(?:만원|천원|억원|분만)/g, " "],
   // `그에 비해` compares; nobody is talking about rain.
-  [new RegExp(`(?<![${HANGUL}])비(?:해|해서|해선|해서는|하면|하여)${END}`, "g"), " "],
+  [["비해", "비하"], new RegExp(`(?<![${HANGUL}])비(?:해|해서|해선|해서는|하면|하여)${END}`, "g"), " "],
 ];
+
+const DRAWN_OUT = /[가-힣][아어오우으이애에]{2}/;
 
 /** `처어어언재` → `천재`. Two drawn-out syllables or more, so that 고온 stays 고온. */
 function shorten(text: string): string {
@@ -103,9 +108,12 @@ function shorten(text: string): string {
 
 export function plainEndings(text: string): string {
   if (!/[가-힣]/.test(text)) return text;
-  let out = shorten(text);
-  for (const [from, to] of RULES) out = out.replace(from, to);
-  for (const [from, to] of SPACING) out = out.replace(from, to);
+  let out = DRAWN_OUT.test(text) ? shorten(text) : text;
+  for (const rules of [RULES, SPACING]) {
+    for (const [needs, from, to] of rules) {
+      if (needs.some((literal) => out.includes(literal))) out = out.replace(from, to);
+    }
+  }
   return out;
 }
 

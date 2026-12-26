@@ -1,6 +1,6 @@
 import { messageText } from "../parser";
 import { isClosed, isPredicate, plainEndings } from "./endings";
-import { isOwnWords, standsAlone, unitsOf } from "./buzz";
+import { eachWord, standsAlone, wordIndexOf } from "./buzz";
 import type { Tokenizer } from "./tokenize";
 import type { View } from "./view";
 
@@ -49,25 +49,35 @@ export function findRoomWords(view: View, tokenizer: Tokenizer): string[] {
   const breaks = tokenizer.breaksNoun?.bind(tokenizer);
   if (breaks === undefined) return [];
 
-  const { idx, corpus } = view;
+  const { corpus } = view;
+  const { own, start, words, vocabulary } = wordIndexOf(view);
   const forms = new Map<string, { count: number; speakers: Set<number> }>();
-  for (let k = 0; k < idx.length; k++) {
-    const i = idx[k];
-    if (!isOwnWords(corpus, i)) continue;
-    for (const word of unitsOf(plainEndings(messageText(corpus, i))).words) {
-      if (word.length < 2 || !/^[가-힣]+$/.test(word)) continue;
-      const form = forms.get(word);
-      if (form === undefined) forms.set(word, { count: 1, speakers: new Set([corpus.speaker[i]]) });
-      else {
-        form.count++;
-        form.speakers.add(corpus.speaker[i]);
-      }
+  const add = (word: string, speaker: number) => {
+    const form = forms.get(word);
+    if (form === undefined) forms.set(word, { count: 1, speakers: new Set([speaker]) });
+    else {
+      form.count++;
+      form.speakers.add(speaker);
+    }
+  };
+  const counts = (word: string) => word.length >= 2 && /^[가-힣]+$/.test(word);
+  const counted = vocabulary.map(counts);
+  for (let k = 0; k < own.length; k++) {
+    const speaker = corpus.speaker[own[k]];
+    const text = messageText(corpus, own[k]);
+    const plain = plainEndings(text);
+    if (plain === text) {
+      for (let t = start[k]; t < start[k + 1]; t++) if (counted[words[t]]) add(vocabulary[words[t]], speaker);
+    } else {
+      eachWord(plain, (word) => {
+        if (counts(word)) add(word, speaker);
+      });
     }
   }
 
   const stems = new Map<string, Seen>();
   const roots = new Map<string, Seen>();
-  const add = (to: Map<string, Seen>, stem: string, ending: string, count: number, speakers: Set<number>) => {
+  const addTo = (to: Map<string, Seen>, stem: string, ending: string, count: number, speakers: Set<number>) => {
     let seen = to.get(stem);
     if (seen === undefined) to.set(stem, (seen = { count: 0, speakers: new Set(), particles: new Map() }));
     seen.count += count;
@@ -76,7 +86,7 @@ export function findRoomWords(view: View, tokenizer: Tokenizer): string[] {
   };
   for (const [form, { count, speakers }] of forms) {
     for (const ending of HADA) {
-      if (form.length - ending.length >= 2 && form.endsWith(ending)) add(roots, form.slice(0, -ending.length), ending, count, speakers);
+      if (form.length - ending.length >= 2 && form.endsWith(ending)) addTo(roots, form.slice(0, -ending.length), ending, count, speakers);
     }
     for (const particle of ALL) {
       if (!form.endsWith(particle)) continue;
@@ -84,7 +94,7 @@ export function findRoomWords(view: View, tokenizer: Tokenizer): string[] {
       if (stem.length < 2) continue;
       const allowed = isClosed(stem) ? [CERTAIN_CLOSED, LOOSE_CLOSED] : [CERTAIN_OPEN, LOOSE_OPEN];
       if (!allowed.some((list) => list.includes(particle))) continue;
-      add(stems, stem, particle, count, speakers);
+      addTo(stems, stem, particle, count, speakers);
     }
   }
 

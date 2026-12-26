@@ -8,14 +8,14 @@ import { tallyMedia, type MediaTally } from "./media";
 import { analyzeMoments, type MomentReport } from "./moments";
 import { analyzeNetwork, type NetworkReport } from "./network";
 import { analyzeReplies, collectReplies, type ReplyReport } from "./reply";
-import { findSessions, sessionRoles, type SessionRoles } from "./sessions";
+import { findSessions, sessionRoles, type SessionRoles, type Sessions } from "./sessions";
 import { analyzeStyle, awardTitles, titleFloor, type AwardedTitle, type SpeakerTraits } from "./style";
 import { analyzeTime, type TimeReport } from "./time";
 import { indexedNouns, nounIndexOf, type NounIndex } from "./nouns";
 import { findRoomWords } from "./roomWords";
 import type { Tokenizer } from "./tokenize";
 import { analyzeWords, type WordReport } from "./words";
-import { buildRoster, buildView, fullRange, type Range, type Roster } from "./view";
+import { buildRoster, buildView, fullRange, type Range, type Roster, type View } from "./view";
 
 export interface Overview {
   messages: number;
@@ -98,6 +98,71 @@ export function roomNouns(corpus: Corpus, tokenizer: Tokenizer, excluded: Readon
   return nounIndexOf(corpus, tokenizer.mode, () => wordsOf(corpus, tokenizer, excluded), key);
 }
 
+export interface Groundwork {
+  view: View;
+  media: MediaTally;
+  time: TimeReport;
+  sessions: Sessions;
+  roles: SessionRoles;
+  replies: ReplyReport;
+  network: NetworkReport;
+  moments: MomentReport;
+  expressions: ExpressionReport;
+  influence: InfluenceReport | null;
+}
+
+/**
+ * Everything in a report that does not wait for the nouns, a step at a time, so
+ * that the worker can get on with it while other cores read the messages.
+ */
+export function* groundwork(corpus: Corpus, opts: BuildReportOptions = {}): Generator<void, Groundwork> {
+  const roster = opts.roster ?? buildRoster(corpus);
+  const range = opts.range ?? fullRange(corpus);
+  const S = corpus.speakers.length;
+  const progress = opts.onProgress;
+
+  progress?.("메시지 추리는 중", 0, 1);
+  const view = buildView(corpus, range, roster.excluded);
+  const media = tallyMedia(corpus, range, S, roster.excluded);
+  yield;
+
+  progress?.("시간대 계산", 0, 1);
+  const time = analyzeTime(view, S);
+  yield;
+
+  progress?.("대화 흐름 나누는 중", 0, 1);
+  const sessions = findSessions(view);
+  const roles = sessionRoles(view, sessions, S);
+  yield;
+
+  progress?.("답장 속도 재는 중", 0, 1);
+  const events = collectReplies(view);
+  const replies = analyzeReplies(view, events, S);
+  const network = analyzeNetwork(events, S);
+  yield;
+
+  progress?.("기록 찾는 중", 0, 1);
+  const moments = analyzeMoments(view, sessions, S);
+  yield;
+  const expressions = analyzeExpressions(view, S);
+  yield;
+
+  let influence: InfluenceReport | null = null;
+  if (opts.tokenizer != null) {
+    progress?.(STAGE_BUZZ, 0, 1);
+    opts.tokenizer.learn(roomNouns(corpus, opts.tokenizer, roster.excluded).words);
+    influence = analyzeInfluence(view, S, opts.tokenizer);
+  }
+  return { view, media, time, sessions, roles, replies, network, moments, expressions, influence };
+}
+
+function finish<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
 /**
  * One pass over the corpus per concern, all sharing a single filtered view and
  * a single set of reply events.
@@ -106,37 +171,17 @@ export function roomNouns(corpus: Corpus, tokenizer: Tokenizer, excluded: Readon
  * body of the chart component, with no memoisation and a module-level `let` as
  * an ad-hoc cache that never invalidated between uploads.
  */
-export function buildReport(corpus: Corpus, opts: BuildReportOptions = {}): Report {
+export function buildReport(corpus: Corpus, opts: BuildReportOptions = {}, ready?: Groundwork): Report {
   const roster = opts.roster ?? buildRoster(corpus);
   const range = opts.range ?? fullRange(corpus);
   const S = corpus.speakers.length;
   const progress = opts.onProgress;
-
-  progress?.("메시지 추리는 중", 0, 1);
-  const view = buildView(corpus, range, roster.excluded);
-
-  const media = tallyMedia(corpus, range, S, roster.excluded);
-
-  progress?.("시간대 계산", 0, 1);
-  const time = analyzeTime(view, S);
-
-  progress?.("대화 흐름 나누는 중", 0, 1);
-  const sessions = findSessions(view);
-  const roles = sessionRoles(view, sessions, S);
-
-  progress?.("답장 속도 재는 중", 0, 1);
-  const events = collectReplies(view);
-  const replies = analyzeReplies(view, events, S);
-  const network = analyzeNetwork(events, S);
-
-  progress?.("기록 찾는 중", 0, 1);
-  const moments = analyzeMoments(view, sessions, S);
-  const expressions = analyzeExpressions(view, S);
+  const { view, media, time, sessions, roles, replies, network, moments, expressions, influence } =
+    ready ?? finish(groundwork(corpus, { ...opts, roster, range }));
 
   let words: WordReport | null = null;
   let buzz: BuzzReport | null = null;
   let clusters: WordCluster[] = [];
-  let influence: InfluenceReport | null = null;
   let nouns: ReturnType<typeof indexedNouns> | null = null;
   if (opts.tokenizer != null) {
     progress?.(STAGE_BUZZ, 0, 1);
@@ -147,7 +192,6 @@ export function buildReport(corpus: Corpus, opts: BuildReportOptions = {}): Repo
     nouns = indexedNouns(index, tokenizer);
     words = analyzeWords(view, nouns, S, (done, total) => progress?.(STAGE_WORDS, done, total));
     clusters = analyzeClusters(view, sessions, nouns);
-    influence = analyzeInfluence(view, S, tokenizer);
   }
 
   const chronicle = analyzeChronicle(view, { time, buzz }, roster.excluded, nouns);

@@ -1,5 +1,6 @@
 import { isMedia, messageText, type Corpus } from "../parser";
-import type { Tokenizer, TokenizerMode } from "./tokenize";
+import { plainEndings } from "./endings";
+import { normalizeForTokens, type Tokenizer, type TokenizerMode } from "./tokenize";
 import type { View } from "./view";
 
 /**
@@ -49,18 +50,34 @@ export function nounIndexOf(corpus: Corpus, mode: TokenizerMode, findWords: () =
   } else if (index.excluded !== excluded) {
     const words = findWords();
     const [had, has] = [new Set(index.words), new Set(words)];
-    const changed = [...words.filter((w) => !had.has(w)), ...index.words.filter((w) => !has.has(w))].map(bare);
+    const changed = [...words.filter((w) => !had.has(w)), ...index.words.filter((w) => !has.has(w))].map(bare).filter((w) => w !== "");
     if (changed.length > 0) {
+      const touched = new RegExp(changed.map(inflected).join("|"));
       for (let i = 0; i < corpus.n; i++) {
         if (index.lists[i] === undefined) continue;
-        const text = bare(messageText(corpus, i));
-        if (changed.some((w) => text.includes(w))) index.lists[i] = undefined;
+        const text = messageText(corpus, i);
+        if (touched.test(bare(text)) || touched.test(bare(plainEndings(normalizeForTokens(text))))) index.lists[i] = undefined;
       }
     }
     index.words = words;
     index.excluded = excluded;
   }
   return index;
+}
+
+/** Whether any of this room has been read, here or before it was saved. */
+export const hasNouns = (corpus: Corpus): boolean => indexes.has(corpus);
+
+/**
+ * A word as it may be written. Taught 물리, the analyser also finds it in 물린다 and
+ * 물렸다, so the last syllable counts as any that starts with the same consonant.
+ */
+function inflected(word: string): string {
+  const last = word.charCodeAt(word.length - 1) - 0xac00;
+  const head = word.slice(0, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (last < 0 || last > 11171) return head + word.slice(-1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const first = 0xac00 + Math.floor(last / 588) * 588;
+  return `${head}[${String.fromCharCode(first)}-${String.fromCharCode(first + 587)}]`;
 }
 
 const bare = (text: string) => text.replace(/\s+/g, "").toLowerCase();

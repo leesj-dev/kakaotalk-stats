@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { buildCorpus, type Corpus, type RawMessage as Message } from "../src/parser";
 import { buildReport, buildView, createTokenizer, fullRange } from "../src/analysis";
-import { packNouns, restoreNouns, unreadTexts } from "../src/analysis/nouns";
+import { nounIndexOf, packNouns, restoreNouns, unreadTexts } from "../src/analysis/nouns";
 import { roomNouns } from "../src/analysis/report";
 
 const LINES = ["점심 먹으러 가자", "헬스장 갔다가 도서관", "시험 끝나고 영화 보자", "커피 마시자"];
@@ -64,4 +64,14 @@ it("gives the same report when the messages were read elsewhere first", async ()
   expect(buildReport(corpus, { tokenizer })).toEqual(expected);
   tokenizer.release();
   elsewhere.release();
+});
+
+it("reads a message again when a word it conjugates is no longer taught", () => {
+  const texts = ["물리 숙제", "앰프에 물린다", "벌에 물렸다", "점심 먹자", "처어어언재 등장"];
+  const messages = texts.map((text, i) => ({ ts: i, speaker: "가온", kind: 0, text })) as unknown as Message[];
+  const corpus = buildCorpus([{ format: "android", roomName: "t", savedAt: null, messages, skippedLines: 0 }], { roomId: "t", roomName: "t" });
+  const index = nounIndexOf(corpus, "morph", () => ["물리", "천재"]);
+  index.lists = texts.map(() => []);
+  nounIndexOf(corpus, "morph", () => [], "1");
+  expect(index.lists.map((list) => list === undefined)).toEqual([true, true, true, false, true]);
 });
