@@ -14,6 +14,7 @@ import {
   localTs,
   monthFromEnglish,
   parseSavedAt,
+  pastedLines,
   roomNameFrom,
   splitLines,
 } from "./common";
@@ -25,6 +26,9 @@ export const PC_ANCHOR = new RegExp(
 
 const HIDDEN_NOTICE = /^채팅방 관리자가 메시지를 가렸습니다\.$/;
 
+/** `가온님이 ChatGPT을 추가했습니다.` The particle does not follow the name's sound. */
+const BOT_ADDED = /^\S.{0,60}?님이 (.+)[을를] 추가했습니다\.$/;
+
 /**
  * The desktop export carries the date only on separator lines, so the scanner
  * has to hold the current day. v1 split the whole file on the literal
@@ -33,6 +37,7 @@ const HIDDEN_NOTICE = /^채팅방 관리자가 메시지를 가렸습니다\.$/;
  */
 export function parsePcTxt(text: string): ParseResult {
   const lines = splitLines(text);
+  const pasted = pastedLines(text, lines, PC_ANCHOR);
   // `Ben left.` is an event only where Ben is someone in the room.
   const names = new Set<string>();
   for (const line of lines) {
@@ -41,6 +46,9 @@ export function parsePcTxt(text: string): ParseResult {
   }
   const isEvent = (line: string) => {
     if (MEMBER_EVENT.test(line) || CHATROOM_EVENT_EN.test(line)) return true;
+    // `팀장님이 기능을 추가했습니다.` is someone talking; a bot has spoken here.
+    const bot = BOT_ADDED.exec(line);
+    if (bot !== null) return names.has(bot[1]);
     if (!/ (?:invited|joined|left|entered|removed)\b/.test(line)) return false;
     for (const name of names) if (isOwnMemberEvent(line, name)) return true;
     return false;
@@ -81,7 +89,7 @@ export function parsePcTxt(text: string): ParseResult {
       continue;
     }
 
-    const m = PC_ANCHOR.exec(line);
+    const m = pasted.has(i) ? null : PC_ANCHOR.exec(line);
     if (m !== null && year !== 0) {
       flush();
       openTs = localTs(year, month, day, hour24(m[2] ?? m[5], +m[3]), +m[4]);

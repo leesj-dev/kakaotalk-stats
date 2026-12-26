@@ -21,7 +21,7 @@ export interface NounIndex {
 }
 
 /** Bumped when the analyser would read the same message differently; until then saved nouns stay good. */
-export const NOUNS_SCHEMA = 12;
+export const NOUNS_SCHEMA = 13;
 
 /** The index as stored: each distinct noun once, messages as offsets into ids. */
 export interface PackedNouns {

@@ -91,6 +91,30 @@ function keepToken(token: string): boolean {
  */
 const CACHE_LIMIT = 200_000;
 
+/**
+ * The most text the analyser is given at once. Its time grows with the square of
+ * the length: 4,000 characters take over a second, and a Windows export keeps a
+ * 75,000-character paste whole, which held the progress bar at 100% for minutes.
+ */
+const PIECE = 1_000;
+
+/** Cut a long text after a line, else after a word, else wherever it has to be. */
+export function pieces(text: string): string[] {
+  if (text.length <= PIECE) return [text];
+  const out: string[] = [];
+  let from = 0;
+  while (text.length - from > PIECE) {
+    const window = text.slice(from, from + PIECE);
+    let size = window.lastIndexOf("\n") + 1;
+    if (size < PIECE / 2) size = Math.max(size, window.search(/\s\S*$/) + 1);
+    if (size === 0) size = PIECE;
+    out.push(window.slice(0, size));
+    from += size;
+  }
+  out.push(text.slice(from));
+  return out;
+}
+
 interface AnalyserHooks {
   lexicon?: (word: string) => "noun" | "ordinary" | "new";
   breaksNoun?: (word: string, evidence: NounEvidence) => boolean;
@@ -141,10 +165,22 @@ class CachingTokenizer implements Tokenizer {
     if (cached !== undefined) return cached;
 
     const normalized = plainEndings(normalizeForTokens(text));
-    const out = normalized.trim() === "" ? EMPTY : this.extract(normalized).filter(keepToken);
+    const out = normalized.trim() === "" ? EMPTY : this.read(normalized).filter(keepToken);
 
     if (this.cache.size < CACHE_LIMIT) this.cache.set(text, out);
     return out;
+  }
+
+  private read(normalized: string): string[] {
+    const parts = pieces(normalized);
+    if (parts.length === 1) return this.extract(normalized);
+    // A text this long is often one line pasted over and over.
+    const known = new Map<string, string[]>();
+    return parts.flatMap((part) => {
+      let found = known.get(part);
+      if (found === undefined) known.set(part, (found = this.extract(part)));
+      return found;
+    });
   }
 
   release(): void {

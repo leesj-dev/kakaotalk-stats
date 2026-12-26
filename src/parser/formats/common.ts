@@ -34,16 +34,53 @@ export const CHATROOM_EVENT_EN = /^(?!I\s).{1,60}? (?:has )?(?:joined|left|enter
  * Lines the app writes with no timestamp and no author at all. In an English
  * iOS export a deleted message loses its entire header and appears as this bare
  * sentence, so a line-oriented scanner would otherwise weld it onto whatever
- * message came before it.
+ * message came before it. A Windows export does the same, and words it
+ * `메시지가 삭제되었습니다.`
  */
-export const BARE_SYSTEM_LINE = /^(?:The message has been deleted\.|삭제된 메시지입니다\.)\s*$/;
+export const BARE_SYSTEM_LINE =
+  /^(?:The message has been deleted\.|삭제된 메시지입니다\.|메시지가 삭제되었습니다\.)\s*$/;
 
 /** `--------------- Monday, May 29, 2023 ---------------` in an English PC export. */
 export const DASHED_DAY_EN =
   /^-{5,}\s*[A-Z][a-z]+day, ([A-Z][a-z]+) (\d{1,2}), (\d{4})\s*-{5,}\s*$/;
 
 /** `2026년 5월 1일 금요일`, the undashed separator an iPhone export writes. */
-export const BARE_DAY = /^\d{4}년 \d{1,2}월 \d{1,2}일 [월화수목금토일]요일\s*$/;
+export const BARE_DAY = /^(\d{4})년 (\d{1,2})월 (\d{1,2})일 [월화수목금토일]요일\s*$/;
+
+/**
+ * Android opens each day with the time of its first message on a line of its own:
+ * `March 29, 2024 at 4:47 PM`, then `March 29, 2024 at 4:47 PM, 가온 : …`. Only
+ * what follows tells it from somebody typing a time. `next` is the line below.
+ * Returns that time, or null when the line is something else.
+ */
+export function dayOpening(line: string, next: string | undefined): number | null {
+  if (next === undefined || !/^\S.{8,30}\d:\d{2}/.test(line)) return null;
+  const follows = BARE_SYSTEM_LINE.test(next) || (next.startsWith(line) && /^[,:] /.test(next.slice(line.length)));
+  return follows ? parseSavedAt(line) : null;
+}
+
+/**
+ * Lines that look like messages but are part of one: old chat pasted into a new
+ * message. Exports end a message with CRLF and break a line inside it with LF.
+ * A file saved again elsewhere may have lost the difference, so a few stray LFs
+ * among CRLFs are the only ones trusted.
+ */
+export function pastedLines(text: string, lines: readonly string[], anchor: RegExp): ReadonlySet<number> {
+  const pasted = new Set<number>();
+  if (!text.includes("\r\n")) return pasted;
+  let anchors = 0;
+  let end = -1;
+  let soft = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (anchor.test(lines[i])) {
+      anchors++;
+      if (soft) pasted.add(i);
+    }
+    end = text.indexOf("\n", end + 1);
+    soft = end > 0 && text.charCodeAt(end - 1) !== 13;
+  }
+  return pasted.size * 100 <= anchors ? pasted : new Set();
+}
 
 /** `--------------- 2023년 5월 29일 월요일 ---------------` */
 export const DAY_SEPARATOR =
@@ -135,9 +172,12 @@ export function splitLines(text: string): string[] {
   return lines;
 }
 
+/** `KakaoTalk Chats 채팅방이름 (4)`, the title of an English Android export. */
+const ROOM_TITLE_EN = /^KakaoTalk Chats?\s+(.+?)(?:\s+\(\d+\))?$/;
+
 export function roomNameFrom(line: string | undefined): string | null {
   if (!line) return null;
-  const m = ROOM_TITLE.exec(line.trim());
+  const m = ROOM_TITLE.exec(line.trim()) ?? ROOM_TITLE_EN.exec(line.trim());
   const name = m?.[1]?.trim();
   return name ? name : null;
 }

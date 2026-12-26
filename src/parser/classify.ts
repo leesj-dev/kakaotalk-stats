@@ -18,6 +18,7 @@ const EXACT: ReadonlyMap<string, number> = new Map<string, number>([
   ["페이스톡 해요", Kind.Voice],
   ["삭제된 메시지입니다.", Kind.Deleted],
   ["삭제된 메시지입니다", Kind.Deleted],
+  ["메시지가 삭제되었습니다.", Kind.Deleted],
   ["가려진 메시지입니다.", Kind.Deleted],
   // English
   ["Photo", Kind.Photo],
@@ -29,7 +30,9 @@ const EXACT: ReadonlyMap<string, number> = new Map<string, number>([
   ["Sticker", Kind.Emoticon],
   ["Voice Note", Kind.Voice],
   ["Voice Message", Kind.Voice],
+  ["Voice Memo", Kind.Voice],
   ["Audio", Kind.Voice],
+  ["Live Talk", Kind.Voice],
   ["Let's VoiceTalk", Kind.Voice],
   ["Let's FaceTalk", Kind.Voice],
   ["The message has been deleted.", Kind.Deleted],
@@ -45,7 +48,9 @@ const MAP_LINE = /^(?:지도|위치|Map|Location)\s*:\s*/;
 /** Whole placeholders only: `카톡 선물하기로 보낼게` is someone talking. */
 const GIFT_LINE = /^(?:(?:카카오톡 )?선물하기$|.{0,20}선물이 도착|Gift(?:icon)? (?:sent|received))/;
 const CALL_LINE =
-  /^(?:보이스톡|페이스톡|그룹콜|라이브톡|음성메시지)(?: (?:해요|종료|취소|부재중|거절|\d{1,2}:\d{2}(?::\d{2})?))+$/;
+  /^(?:보이스톡|페이스톡|그룹콜|라이브톡|음성메시지)(?: (?:해요|시작|종료|취소|부재중|거절|\d{1,2}:\d{2}(?::\d{2})?))+$/;
+const CALL_LINE_EN =
+  /^(?:Missed Call|(?:(?:Missed|Cancell?ed) )?Voice Call)$|^Live Talk (?:started|ended(?: \d{1,2}:\d{2}(?::\d{2})?)?)$/;
 const PURE_LINK = /^\s*(?:https?:\/\/|www\.)\S+\s*$/i;
 
 /** Anything that looks like a URL anywhere in a message. */
@@ -65,6 +70,7 @@ const NOTICES: readonly RegExp[] = [
   /^(?:The |A )?chat ?room administrator has hidden (?:the|this|a) message\.?$/i,
   /^(?:The|This) message has been hidden(?: by .{1,60})?\.?$/i,
   /^Notice registered\.?$/,
+  /^\S.{0,60} has added the .{1,60} chatbot\.(?:\nChatbot service user guide)?$/,
   /^(?:저장한 날짜|Date Saved)\s*:/,
 ];
 
@@ -88,7 +94,7 @@ export function classify(text: string, speaker: string | null): number {
 
   if (PHOTO_N.test(t)) return Kind.Photo;
   if (VIDEO_N.test(t)) return Kind.Video;
-  if (CALL_LINE.test(t)) return Kind.Voice;
+  if (CALL_LINE.test(t) || CALL_LINE_EN.test(t)) return Kind.Voice;
   if (FILE_LINE.test(t)) return Kind.File;
   if (MAP_LINE.test(t)) return Kind.Map;
   if (PURE_LINK.test(t)) return Kind.Link;

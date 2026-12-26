@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildCorpus, classify, Kind, parseWithFormat, type RawMessage } from "../src/parser";
 import { buildReport, createTokenizer, type Report, type Tokenizer } from "../src/analysis";
 import { isPredicate, plainEndings } from "../src/analysis/endings";
+import { pieces } from "../src/analysis/tokenize";
 
 describe("playful endings", () => {
   it("restores the spelling the analyser knows", () => {
@@ -115,5 +116,28 @@ describe("English placeholders in a CSV", () => {
       "Photo", "The message has been deleted.", "첫 줄\n,둘째 줄",
     ]);
     expect(messages.map((m) => classify(m.text, m.speaker)).filter((k) => k === Kind.Deleted)).toHaveLength(3);
+  });
+});
+
+describe("a very long message", () => {
+  it("is cut after a line or a word, and nothing is lost", () => {
+    const texts = ["학교에서 친구를 ".repeat(1000), "친구를 만났다\n".repeat(1000), "가".repeat(5000), `\n${"가".repeat(5000)}`, "짧은 말"];
+    for (const text of texts) {
+      const parts = pieces(text);
+      expect(parts.join("")).toBe(text);
+      expect(Math.max(...parts.map((p) => p.length))).toBeLessThanOrEqual(1000);
+    }
+    expect(pieces(texts[0]).every((p) => p.endsWith(" "))).toBe(true);
+    expect(pieces(texts[1]).every((p) => p.endsWith("\n") || p === "")).toBe(true);
+  });
+
+  it("does not hold up the analysis", { timeout: 60_000 }, async () => {
+    const tokenizer = await createTokenizer();
+    expect(tokenizer.mode).toBe("morph");
+    // Read in one go, this took minutes.
+    const nouns = tokenizer.nouns("학교에서 친구를 만났다 ".repeat(6000));
+    tokenizer.release();
+    expect(nouns.filter((n) => n === "학교")).toHaveLength(6000);
+    expect(nouns.filter((n) => n === "친구")).toHaveLength(6000);
   });
 });

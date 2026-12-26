@@ -5,10 +5,13 @@ import {
   SAVED_AT_EN,
   SP,
   dateLeading,
+  dayOpening,
   hour24,
   localTs,
   monthFromEnglish,
+  pastedLines,
   parseSavedAt,
+  roomNameFrom,
   splitAuthor,
   splitLines,
 } from "./common";
@@ -29,6 +32,7 @@ export const IOS_EN_ANCHOR = new RegExp(
 
 export function parseIosEn(text: string): ParseResult {
   const lines = splitLines(text);
+  const pasted = pastedLines(text, lines, IOS_EN_ANCHOR);
   const messages: RawMessage[] = [];
   let skippedLines = 0;
   let savedAt: number | null = null;
@@ -48,7 +52,7 @@ export function parseIosEn(text: string): ParseResult {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    const m = IOS_EN_ANCHOR.exec(line);
+    const m = pasted.has(i) ? null : IOS_EN_ANCHOR.exec(line);
     if (m !== null) {
       const month = monthFromEnglish(m[1]);
       if (month > 0) {
@@ -74,6 +78,13 @@ export function parseIosEn(text: string): ParseResult {
       }
     }
 
+    const opening = dayOpening(line, lines[i + 1]);
+    if (opening !== null) {
+      flush();
+      lastTs = opening;
+      continue;
+    }
+
     // A deleted message keeps no header in this format, so it arrives as a bare
     // sentence. Without this it would be welded onto the message above it.
     if (BARE_SYSTEM_LINE.test(line)) {
@@ -85,8 +96,9 @@ export function parseIosEn(text: string): ParseResult {
     const day = DAY_SEPARATOR_EN.exec(line);
     if (day !== null) {
       flush();
-      // A headerless line right after this belongs to the new day.
-      lastTs = Math.max(lastTs, localTs(+day[3], monthFromEnglish(day[1]), +day[2], 0, 0));
+      // A headerless line right after this belongs to the new day. At the top of a
+      // part-file the day may be well under way, so there `dateLeading` dates it.
+      if (messages.length > 0) lastTs = Math.max(lastTs, localTs(+day[3], monthFromEnglish(day[1]), +day[2], 0, 0));
       continue;
     }
 
@@ -112,8 +124,8 @@ export function parseIosEn(text: string): ParseResult {
 
   return {
     format: "ios-en",
-    // The English export opens with its own filename, not a room title.
-    roomName: null,
+    // An iPhone export opens with its own filename, not a room title.
+    roomName: roomNameFrom(lines[0]),
     savedAt,
     messages,
     skippedLines,

@@ -1,12 +1,16 @@
 import type { ParseResult, RawMessage, SourceFormat } from "../types";
 import {
   BARE_DAY,
+  BARE_SYSTEM_LINE,
   DAY_SEPARATOR,
   ROOM_TITLE,
   SAVED_AT,
   SP,
+  dateLeading,
+  dayOpening,
   hour24,
   localTs,
+  pastedLines,
   parseSavedAt,
   roomNameFrom,
   splitAuthor,
@@ -41,12 +45,14 @@ export function parseDatedTxt(
   format: SourceFormat,
 ): ParseResult {
   const lines = splitLines(text);
+  const pasted = pastedLines(text, lines, anchor);
   const messages: RawMessage[] = [];
   let skippedLines = 0;
   let savedAt: number | null = null;
 
   // Continuation lines are appended to this buffer, then flushed as one message.
   let openTs = 0;
+  let lastTs = 0;
   let openSpeaker: string | null = null;
   let openParts: string[] | null = null;
 
@@ -59,10 +65,11 @@ export function parseDatedTxt(
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    const m = anchor.exec(line);
+    const m = pasted.has(i) ? null : anchor.exec(line);
     if (m !== null) {
       flush();
       openTs = localTs(+m[1], +m[2], +m[3], hour24(m[4], +m[5]), +m[6]);
+      lastTs = openTs;
       const rest = m[8];
       const split = m[7] === ":" ? null : splitAuthor(rest);
       if (split === null) {
@@ -75,6 +82,25 @@ export function parseDatedTxt(
       }
       continue;
     }
+
+    const opening = dayOpening(line, lines[i + 1]);
+    if (opening !== null) {
+      flush();
+      lastTs = opening;
+      continue;
+    }
+
+    // A deleted message keeps neither its time nor its author.
+    if (BARE_SYSTEM_LINE.test(line)) {
+      flush();
+      messages.push({ ts: lastTs, speaker: null, text: line.trim() });
+      continue;
+    }
+
+    // One right after this belongs to the new day, unless it opens a part-file:
+    // the day may be well under way there, so `dateLeading` dates it.
+    const day = DAY_SEPARATOR.exec(line) ?? BARE_DAY.exec(line);
+    if (day !== null && (messages.length > 0 || openParts !== null)) lastTs = Math.max(lastTs, localTs(+day[1], +day[2], +day[3], 0, 0));
 
     const saved = SAVED_AT.exec(line);
     if (saved !== null) {
@@ -113,6 +139,8 @@ export function parseDatedTxt(
     while (kept.length > 1 && kept[kept.length - 1] === "") kept.pop();
     msg.text = kept.join("\n");
   }
+
+  dateLeading(messages);
 
   return {
     format,
