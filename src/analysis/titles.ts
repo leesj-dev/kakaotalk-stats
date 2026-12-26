@@ -223,11 +223,21 @@ export function habitTitles(
   moments: MomentReport,
   expressions: ExpressionReport,
 ): AwardedTitle[] {
-  const pool = contenders(traits, traits.reduce((n, t) => n + t.messages, 0)).map((t) => t.speaker);
+  const pool = contenders(
+    traits,
+    traits.reduce((n, t) => n + t.messages, 0),
+  ).map((t) => t.speaker);
   if (pool.length < 2) return [];
 
   const out: AwardedTitle[] = [];
-  const award = (id: string, label: string, caption: string, score: (s: number) => number, format: (v: number) => string, least: number) => {
+  const award = (
+    id: string,
+    label: string,
+    caption: string,
+    score: (s: number) => number,
+    format: (v: number) => string,
+    least: number,
+  ) => {
     const [best, next] = [...pool].sort((a, b) => score(b) - score(a));
     if (score(best) < least || score(best) === score(next)) return;
     out.push({ id, label, caption, speaker: best, value: format(score(best)) });

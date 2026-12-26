@@ -18,14 +18,20 @@ export function PersonalFace({ report, speaker }: { report: Report; speaker: Spe
     <>
       <div className="-mx-11 -mt-12 shrink-0 px-11 pb-7 pt-11 text-white" style={{ background: speaker.color }}>
         <div className="flex items-baseline justify-between gap-5">
-          <p className="truncate font-extrabold leading-[1.15] tracking-[-0.045em]" style={{ fontSize: fit(report.speakers[s], 62, INNER - 130) }}>
+          <p
+            className="truncate font-extrabold leading-[1.15] tracking-[-0.045em]"
+            style={{ fontSize: fit(report.speakers[s], 62, INNER - 130) }}
+          >
             {report.speakers[s]}
           </p>
           <p className="shrink-0 text-[24px] font-semibold">
             {report.overview.speakers}명 중 {p.rank}위
           </p>
         </div>
-        <p className="mt-3 font-extrabold leading-none tracking-[-0.055em]" style={{ fontSize: fit(`${formatCount(t.messages)}개`, 88) }}>
+        <p
+          className="mt-3 font-extrabold leading-none tracking-[-0.055em]"
+          style={{ fontSize: fit(`${formatCount(t.messages)}개`, 88) }}
+        >
           {formatCount(t.messages)}
           <span className="ml-1.5 text-[32px] tracking-normal">개</span>
         </p>
@@ -36,7 +42,10 @@ export function PersonalFace({ report, speaker }: { report: Report; speaker: Spe
         // One row of whole titles; those that do not fit wrap out of sight.
         <ul className="mt-6 flex h-[48px] shrink-0 flex-wrap gap-x-2 gap-y-4 overflow-hidden">
           {p.titles.slice(0, 6).map((x) => (
-            <li key={x.id} className="rounded-[4px_18px_18px_18px] bg-now px-4 py-2 text-[21px] font-extrabold tracking-[-0.02em]">
+            <li
+              key={x.id}
+              className="rounded-[4px_18px_18px_18px] bg-now px-4 py-2 text-[21px] font-extrabold tracking-[-0.02em]"
+            >
               {x.label}
             </li>
           ))}

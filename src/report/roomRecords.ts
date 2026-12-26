@@ -26,10 +26,19 @@ export function recordsOf(report: Report): RecordItem[] {
   const when = (ts: number) => `${formatLongDay(dayIndex(ts))} ${formatClock(ts)}`;
   const out: RecordItem[] = [];
 
-  if (time.peakDay !== null) out.push({ term: "가장 많이 말한 날", value: `${formatCount(time.peakDay.count)}개`, detail: formatLongDay(time.peakDay.day) });
+  if (time.peakDay !== null)
+    out.push({
+      term: "가장 많이 말한 날",
+      value: `${formatCount(time.peakDay.count)}개`,
+      detail: formatLongDay(time.peakDay.day),
+    });
   if (m.busiestHour !== null) {
     const hour = hourOf(m.busiestHour.ts);
-    out.push({ term: "가장 바빴던 한 시간", value: `${formatCount(m.busiestHour.count)}개`, detail: `${formatLongDay(dayIndex(m.busiestHour.ts))} ${formatHour(hour)}` });
+    out.push({
+      term: "가장 바빴던 한 시간",
+      value: `${formatCount(m.busiestHour.count)}개`,
+      detail: `${formatLongDay(dayIndex(m.busiestHour.ts))} ${formatHour(hour)}`,
+    });
   }
   if (m.longestSession !== null) {
     const s = m.longestSession;
@@ -39,10 +48,24 @@ export function recordsOf(report: Report): RecordItem[] {
       detail: `${when(s.from)}부터 ${formatDuration(wholeMinutes(s.to - s.from))}, ${s.people}명`,
     });
   }
-  if (time.longestStreak !== null) out.push({ term: "연속으로 대화한 날", value: stretchDays(time.longestStreak), detail: stretchDates(time.longestStreak) });
-  if (time.longestSilence !== null) out.push({ term: "가장 긴 침묵", value: stretchDays(time.longestSilence), detail: stretchDates(time.longestSilence) });
+  if (time.longestStreak !== null)
+    out.push({
+      term: "연속으로 대화한 날",
+      value: stretchDays(time.longestStreak),
+      detail: stretchDates(time.longestStreak),
+    });
+  if (time.longestSilence !== null)
+    out.push({
+      term: "가장 긴 침묵",
+      value: stretchDays(time.longestSilence),
+      detail: stretchDates(time.longestSilence),
+    });
   if (m.monologue !== null && m.monologue.count > 2) {
-    out.push({ term: "혼자 이어서 보낸 메시지", value: `${formatCount(m.monologue.count)}개`, detail: `${speakers[m.monologue.speaker]}, ${when(m.monologue.ts)}` });
+    out.push({
+      term: "혼자 이어서 보낸 메시지",
+      value: `${formatCount(m.monologue.count)}개`,
+      detail: `${speakers[m.monologue.speaker]}, ${when(m.monologue.ts)}`,
+    });
   }
   if (m.longestMessage !== null) {
     out.push({
@@ -53,7 +76,11 @@ export function recordsOf(report: Report): RecordItem[] {
     });
   }
   if (media.photoDay !== null && media.photoDay.count >= 2) {
-    out.push({ term: "사진을 가장 많이 보낸 날", value: `${formatCount(media.photoDay.count)}장`, detail: formatLongDay(media.photoDay.day) });
+    out.push({
+      term: "사진을 가장 많이 보낸 날",
+      value: `${formatCount(media.photoDay.count)}장`,
+      detail: formatLongDay(media.photoDay.day),
+    });
   }
   return out;
 }

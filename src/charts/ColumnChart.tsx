@@ -83,12 +83,7 @@ export function ColumnChart({
               height={16}
               fill="var(--c-paper)"
             />
-            <text
-              x={5}
-              y={plotHeight - (reference.value / max) * plotHeight - 4}
-              fontSize={12}
-              fill="var(--c-ink)"
-            >
+            <text x={5} y={plotHeight - (reference.value / max) * plotHeight - 4} fontSize={12} fill="var(--c-ink)">
               {reference.label}
             </text>
           </>
@@ -111,7 +106,11 @@ export function ColumnChart({
                     e,
                     <TipRows
                       heading={labelFor?.(d.key) ?? d.label ?? d.key}
-                      rows={Number.isFinite(d.value) ? [{ label: "값", value: format(d.value) }, ...(d.detail ?? [])] : [{ label: "자료 부족", value: "" }]}
+                      rows={
+                        Number.isFinite(d.value)
+                          ? [{ label: "값", value: format(d.value) }, ...(d.detail ?? [])]
+                          : [{ label: "자료 부족", value: "" }]
+                      }
                     />,
                   );
                 }}
@@ -140,14 +139,7 @@ export function ColumnChart({
           );
         })}
 
-        <line
-          x1={0}
-          x2={width}
-          y1={plotHeight}
-          y2={plotHeight}
-          stroke="var(--c-axis)"
-          strokeWidth={1}
-        />
+        <line x1={0} x2={width} y1={plotHeight} y2={plotHeight} stroke="var(--c-axis)" strokeWidth={1} />
       </svg>
       <Tooltip tip={tip} width={width} />
     </div>

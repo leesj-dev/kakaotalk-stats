@@ -131,7 +131,11 @@ describe("classification", () => {
   });
 
   it("treats a notice under somebody's name as one only when it is said in full", () => {
-    for (const text of ["채팅방 관리자가 메시지를 가렸습니다.", "가온님이 방장이 되었습니다.", "공지가 등록되었습니다."]) {
+    for (const text of [
+      "채팅방 관리자가 메시지를 가렸습니다.",
+      "가온님이 방장이 되었습니다.",
+      "공지가 등록되었습니다.",
+    ]) {
       expect(classify(text, "가온"), text).toBe(Kind.SystemNotice);
     }
     for (const text of [
@@ -147,9 +151,7 @@ describe("classification", () => {
   });
 
   it("extracts link domains", () => {
-    expect(extractDomains("보셈 https://www.youtube.com/watch?v=1 그리고 naver.com")).toEqual([
-      "youtube.com",
-    ]);
+    expect(extractDomains("보셈 https://www.youtube.com/watch?v=1 그리고 naver.com")).toEqual(["youtube.com"]);
     expect(extractDomains("www.google.com/search?q=1")).toEqual(["google.com"]);
   });
 });
@@ -200,8 +202,7 @@ describe("room name", () => {
 });
 
 describe("export variants", () => {
-  const speech = (text: string) =>
-    parseAuto(text).messages.map((m) => [m.speaker, m.text, new Date(m.ts).getHours()]);
+  const speech = (text: string) => parseAuto(text).messages.map((m) => [m.speaker, m.text, new Date(m.ts).getHours()]);
 
   it("reads a phone set to the 24-hour clock", () => {
     const line = (h: string) => `2026. 5. 1. ${h}, 가온 : 안녕`;
@@ -235,7 +236,11 @@ describe("export variants", () => {
     const second = [at(1, "ㅋㅋ"), at(1, "ㅋㅋ"), at(2, "둘"), at(3, "셋")].join("\n");
     const corpus = buildCorpus([parseAuto(first), parseAuto(second)], { roomId: "r", roomName: "r" });
     expect(Array.from({ length: corpus.n }, (_, i) => messageText(corpus, i))).toEqual([
-      "하나", "ㅋㅋ", "ㅋㅋ", "둘", "셋",
+      "하나",
+      "ㅋㅋ",
+      "ㅋㅋ",
+      "둘",
+      "셋",
     ]);
   });
 
@@ -245,9 +250,17 @@ describe("export variants", () => {
       [parseAuto([at(1, "가온", "하나"), at(2, "윤아", "둘"), at(3, "가온", "ㅋㅋ")].join("\n"))],
       { roomId: "saved", roomName: "우리 방" },
     );
-    const later = parseAuto([at(2, "윤아", "둘"), at(3, "가온", "ㅋㅋ"), at(3, "가온", "ㅋㅋ"), at(4, "새봄", "셋")].join("\n"));
+    const later = parseAuto(
+      [at(2, "윤아", "둘"), at(3, "가온", "ㅋㅋ"), at(3, "가온", "ㅋㅋ"), at(4, "새봄", "셋")].join("\n"),
+    );
     const { corpus, added, overlap } = extendCorpus(base, [later]);
-    expect(Array.from({ length: corpus.n }, (_, i) => messageText(corpus, i))).toEqual(["하나", "둘", "ㅋㅋ", "ㅋㅋ", "셋"]);
+    expect(Array.from({ length: corpus.n }, (_, i) => messageText(corpus, i))).toEqual([
+      "하나",
+      "둘",
+      "ㅋㅋ",
+      "ㅋㅋ",
+      "셋",
+    ]);
     expect(corpus.speakers).toEqual(["가온", "윤아", "새봄"]);
     expect([corpus.roomId, corpus.roomName, added, overlap]).toEqual(["saved", "우리 방", 2, 2]);
     expect(extendCorpus(corpus, [later]).added).toBe(0);
@@ -278,8 +291,13 @@ describe("CSV lines that only look like records", () => {
   });
 
   it("still reads records without quotes, and events with no name", () => {
-    expect(parse("2024-01-01 09:00:00,가온,안녕, 반가워\n2024-01-01 09:01:00,나린,응").map((m) => m.text)).toEqual(["안녕, 반가워", "응"]);
-    const messages = parse(`2024-01-01 09:00:00,,"가온님이 들어왔습니다."\n2024-01-01 09:01:00,"가온","안녕\n2024-01-01 09:02:00,"","나린님이 들어왔습니다."`);
+    expect(parse("2024-01-01 09:00:00,가온,안녕, 반가워\n2024-01-01 09:01:00,나린,응").map((m) => m.text)).toEqual([
+      "안녕, 반가워",
+      "응",
+    ]);
+    const messages = parse(
+      `2024-01-01 09:00:00,,"가온님이 들어왔습니다."\n2024-01-01 09:01:00,"가온","안녕\n2024-01-01 09:02:00,"","나린님이 들어왔습니다."`,
+    );
     expect(messages.map((m) => m.speaker)).toEqual([null, "가온", null]);
   });
 
@@ -292,7 +310,15 @@ describe("CSV lines that only look like records", () => {
 
 describe("a very short export", () => {
   it("is recognised by its title block", () => {
-    const text = ["가온 님과 카카오톡 대화", "저장한 날짜 : 2024-03-04 22:35:19", "--------------- 2024년 3월 4일 월요일 ---------------", "[가온] [오후 9:05] 목록", "하나", "둘", "셋"].join("\n");
+    const text = [
+      "가온 님과 카카오톡 대화",
+      "저장한 날짜 : 2024-03-04 22:35:19",
+      "--------------- 2024년 3월 4일 월요일 ---------------",
+      "[가온] [오후 9:05] 목록",
+      "하나",
+      "둘",
+      "셋",
+    ].join("\n");
     expect(detectFormat(text)?.format).toBe("pc-txt");
     expect(parseWithFormat(text, "pc-txt").messages).toHaveLength(1);
   });
@@ -324,7 +350,11 @@ describe("an English-language Windows export", () => {
   it("is detected and read without leftovers", () => {
     expect(detectFormat(text)?.format).toBe("pc-txt");
     expect(result.skippedLines).toBe(0);
-    expect(result.messages.at(-1)).toEqual({ ts: new Date(2024, 2, 26, 0, 3).getTime(), speaker: "다솜", text: "잘자" });
+    expect(result.messages.at(-1)).toEqual({
+      ts: new Date(2024, 2, 26, 0, 3).getTime(),
+      speaker: "다솜",
+      text: "잘자",
+    });
   });
 
   it("keeps deleted messages apart from the message above", () => {
@@ -347,70 +377,112 @@ describe("one chat exported from every platform", () => {
   const NN = "\u202F";
   const crlf = (...lines: string[]) => [...lines, ""].join("\r\n");
   const EXPORTS: Array<[string, SourceFormat, string]> = [
-    ["Android, English", "ios-en", crlf(
-      "KakaoTalk Chats 테스트방 (3)", `Date Saved : December 26, 2026 at 3:24${NN}PM\n\n`,
-      `March 25, 2024 at 9:49${NN}PM`,
-      `March 25, 2024 at 9:49${NN}PM, 가온 invited 나린.`,
-      `March 25, 2024 at 9:49${NN}PM, 가온 : 첫 줄\n둘째 줄`,
-      "The message has been deleted.",
-      `March 25, 2024 at 9:50${NN}PM, 나린 : Photo`,
-      "", `March 26, 2024 at 12:03${NN}AM`,
-      "The message has been deleted.",
-      `March 26, 2024 at 12:04${NN}AM, 가온 : 잘자`,
-    )],
-    ["Android, Korean", "android", crlf(
-      "테스트방 님과 카카오톡 대화", "저장한 날짜 : 2026년 12월 26일 오후 3:24", "",
-      "2024년 3월 25일 오후 9:49",
-      "2024년 3월 25일 오후 9:49, 가온님이 나린님을 초대했습니다.",
-      "2024년 3월 25일 오후 9:49, 가온 : 첫 줄\n둘째 줄",
-      "메시지가 삭제되었습니다.",
-      "2024년 3월 25일 오후 9:50, 나린 : 사진",
-      "", "2024년 3월 26일 오전 12:03",
-      "메시지가 삭제되었습니다.",
-      "2024년 3월 26일 오전 12:04, 가온 : 잘자",
-    )],
-    ["iPhone, English", "ios-en", crlf(
-      "Talk_2026.12.26 15:23-1.txt", `Date Saved : Dec 26, 2026 at 3:23${NN}PM`, "", "", "",
-      "Monday, March 25, 2024",
-      `Mar 25, 2024 at 9:49${NN}PM: 가온 invited 나린.`,
-      `Mar 25, 2024 at 9:49${NN}PM, 가온 : 첫 줄\n둘째 줄`,
-      "The message has been deleted.",
-      `Mar 25, 2024 at 9:50${NN}PM, 나린 : Photo`,
-      "", "Tuesday, March 26, 2024",
-      "The message has been deleted.",
-      `Mar 26, 2024 at 12:04${NN}AM, 가온 : 잘자`,
-    )],
-    ["iPhone, Korean", "ios", crlf(
-      "Talk_2026.12.26 15:23-1.txt", "저장한 날짜 : 2026. 12. 26. 오후 3:23", "", "", "",
-      "2024년 3월 25일 월요일",
-      "2024. 3. 25. 오후 9:49: 가온님이 나린님을 초대했습니다.",
-      "2024. 3. 25. 오후 9:49, 가온 : 첫 줄\n둘째 줄",
-      "메시지가 삭제되었습니다.",
-      "2024. 3. 25. 오후 9:50, 나린 : 사진",
-      "", "2024년 3월 26일 화요일",
-      "메시지가 삭제되었습니다.",
-      "2024. 3. 26. 오전 12:04, 가온 : 잘자",
-    )],
-    ["Windows, Korean", "pc-txt", crlf(
-      "테스트방 님과 카카오톡 대화", "저장한 날짜 : 2026-12-26 15:23:00", "",
-      "--------------- 2024년 3월 25일 월요일 ---------------",
-      "가온님이 나린님을 초대했습니다.",
-      "[가온] [오후 9:49] 첫 줄\n둘째 줄",
-      "메시지가 삭제되었습니다.",
-      "[나린] [오후 9:50] 사진",
-      "--------------- 2024년 3월 26일 화요일 ---------------",
-      "메시지가 삭제되었습니다.",
-      "[가온] [오전 12:04] 잘자",
-    )],
-    ["macOS, English", "csv", [
-      "Date,User,Message",
-      '2024-03-25 21:49:01,"가온","가온 invited 나린."',
-      '2024-03-25 21:49:02,"가온","첫 줄\n둘째 줄"',
-      ',"","The message has been deleted."',
-      '2024-03-25 21:50:00,"나린","Photo"',
-      ',"","The message has been deleted."',
-      '2024-03-26 00:04:00,"가온","잘자"', "",
-    ].join("\r\n")],
+    [
+      "Android, English",
+      "ios-en",
+      crlf(
+        "KakaoTalk Chats 테스트방 (3)",
+        `Date Saved : December 26, 2026 at 3:24${NN}PM\n\n`,
+        `March 25, 2024 at 9:49${NN}PM`,
+        `March 25, 2024 at 9:49${NN}PM, 가온 invited 나린.`,
+        `March 25, 2024 at 9:49${NN}PM, 가온 : 첫 줄\n둘째 줄`,
+        "The message has been deleted.",
+        `March 25, 2024 at 9:50${NN}PM, 나린 : Photo`,
+        "",
+        `March 26, 2024 at 12:03${NN}AM`,
+        "The message has been deleted.",
+        `March 26, 2024 at 12:04${NN}AM, 가온 : 잘자`,
+      ),
+    ],
+    [
+      "Android, Korean",
+      "android",
+      crlf(
+        "테스트방 님과 카카오톡 대화",
+        "저장한 날짜 : 2026년 12월 26일 오후 3:24",
+        "",
+        "2024년 3월 25일 오후 9:49",
+        "2024년 3월 25일 오후 9:49, 가온님이 나린님을 초대했습니다.",
+        "2024년 3월 25일 오후 9:49, 가온 : 첫 줄\n둘째 줄",
+        "메시지가 삭제되었습니다.",
+        "2024년 3월 25일 오후 9:50, 나린 : 사진",
+        "",
+        "2024년 3월 26일 오전 12:03",
+        "메시지가 삭제되었습니다.",
+        "2024년 3월 26일 오전 12:04, 가온 : 잘자",
+      ),
+    ],
+    [
+      "iPhone, English",
+      "ios-en",
+      crlf(
+        "Talk_2026.12.26 15:23-1.txt",
+        `Date Saved : Dec 26, 2026 at 3:23${NN}PM`,
+        "",
+        "",
+        "",
+        "Monday, March 25, 2024",
+        `Mar 25, 2024 at 9:49${NN}PM: 가온 invited 나린.`,
+        `Mar 25, 2024 at 9:49${NN}PM, 가온 : 첫 줄\n둘째 줄`,
+        "The message has been deleted.",
+        `Mar 25, 2024 at 9:50${NN}PM, 나린 : Photo`,
+        "",
+        "Tuesday, March 26, 2024",
+        "The message has been deleted.",
+        `Mar 26, 2024 at 12:04${NN}AM, 가온 : 잘자`,
+      ),
+    ],
+    [
+      "iPhone, Korean",
+      "ios",
+      crlf(
+        "Talk_2026.12.26 15:23-1.txt",
+        "저장한 날짜 : 2026. 12. 26. 오후 3:23",
+        "",
+        "",
+        "",
+        "2024년 3월 25일 월요일",
+        "2024. 3. 25. 오후 9:49: 가온님이 나린님을 초대했습니다.",
+        "2024. 3. 25. 오후 9:49, 가온 : 첫 줄\n둘째 줄",
+        "메시지가 삭제되었습니다.",
+        "2024. 3. 25. 오후 9:50, 나린 : 사진",
+        "",
+        "2024년 3월 26일 화요일",
+        "메시지가 삭제되었습니다.",
+        "2024. 3. 26. 오전 12:04, 가온 : 잘자",
+      ),
+    ],
+    [
+      "Windows, Korean",
+      "pc-txt",
+      crlf(
+        "테스트방 님과 카카오톡 대화",
+        "저장한 날짜 : 2026-12-26 15:23:00",
+        "",
+        "--------------- 2024년 3월 25일 월요일 ---------------",
+        "가온님이 나린님을 초대했습니다.",
+        "[가온] [오후 9:49] 첫 줄\n둘째 줄",
+        "메시지가 삭제되었습니다.",
+        "[나린] [오후 9:50] 사진",
+        "--------------- 2024년 3월 26일 화요일 ---------------",
+        "메시지가 삭제되었습니다.",
+        "[가온] [오전 12:04] 잘자",
+      ),
+    ],
+    [
+      "macOS, English",
+      "csv",
+      [
+        "Date,User,Message",
+        '2024-03-25 21:49:01,"가온","가온 invited 나린."',
+        '2024-03-25 21:49:02,"가온","첫 줄\n둘째 줄"',
+        ',"","The message has been deleted."',
+        '2024-03-25 21:50:00,"나린","Photo"',
+        ',"","The message has been deleted."',
+        '2024-03-26 00:04:00,"가온","잘자"',
+        "",
+      ].join("\r\n"),
+    ],
   ];
 
   it.each(EXPORTS)("%s", (_name, format, text) => {
@@ -418,10 +490,18 @@ describe("one chat exported from every platform", () => {
     const result = parseWithFormat(text, format);
     expect(result.skippedLines).toBe(0);
     expect(result.messages.map((m) => classify(m.text, m.speaker))).toEqual([
-      Kind.SystemMember, Kind.Text, Kind.Deleted, Kind.Photo, Kind.Deleted, Kind.Text,
+      Kind.SystemMember,
+      Kind.Text,
+      Kind.Deleted,
+      Kind.Photo,
+      Kind.Deleted,
+      Kind.Text,
     ]);
     const said = result.messages.filter((m) => classify(m.text, m.speaker) === Kind.Text);
-    expect(said.map((m) => [m.speaker, m.text])).toEqual([["가온", "첫 줄\n둘째 줄"], ["가온", "잘자"]]);
+    expect(said.map((m) => [m.speaker, m.text])).toEqual([
+      ["가온", "첫 줄\n둘째 줄"],
+      ["가온", "잘자"],
+    ]);
     expect(Math.floor(said[1].ts / 60_000)).toBe(Math.floor(new Date(2024, 2, 26, 0, 4).getTime() / 60_000));
   });
 
@@ -443,21 +523,30 @@ describe("one chat exported from every platform", () => {
     const now = (text: string) => `May 8, 2025 at 8:32${NN}PM, 가온 : ${text}`;
     const old = (day: number, name: string) => `Jul ${day}, 2024 at 9:13${NN}PM, ${name} : 옛날 ${day}`;
     // The paste opens the message, and only CRLFs follow.
-    const messages = parseWithFormat(crlf(now("앞"), now(old(1, "나린")), old(2, "다솜"), "이어서", old(3, "나린"), now("뒤"), now("끝")), "ios-en").messages;
+    const messages = parseWithFormat(
+      crlf(now("앞"), now(old(1, "나린")), old(2, "다솜"), "이어서", old(3, "나린"), now("뒤"), now("끝")),
+      "ios-en",
+    ).messages;
     expect(messages.map((m) => m.speaker)).toEqual(["가온", "가온", "가온", "가온"]);
     expect(messages[1].text.split("\n")).toHaveLength(4);
 
     const ko = (when: string, text: string) => `${when}, 가온 : ${text}`;
     const [today, then] = ["2025. 5. 8. 오후 8:32", "2024. 7. 1. 오후 9:13"];
-    expect(parseWithFormat(crlf(ko(today, ko(then, "하나")), ko(then, "둘"), ko(today, "뒤")), "ios").messages).toHaveLength(2);
+    expect(
+      parseWithFormat(crlf(ko(today, ko(then, "하나")), ko(then, "둘"), ko(today, "뒤")), "ios").messages,
+    ).toHaveLength(2);
   });
 
   it("still reads an older file put after a newer one", () => {
     const at = (year: number, text: string) => `Mar 25, ${year} at 9:49${NN}PM, 가온 : ${text}`;
-    expect(parseWithFormat(crlf(at(2025, "새것"), at(2024, "옛것"), at(2024, "옛것 2"), at(2025, "또")), "ios-en").messages).toHaveLength(4);
+    expect(
+      parseWithFormat(crlf(at(2025, "새것"), at(2024, "옛것"), at(2024, "옛것 2"), at(2025, "또")), "ios-en").messages,
+    ).toHaveLength(4);
     // Even right after a paste, when it has a header.
     const header = `Date Saved : Mar 26, 2024 at 9:49${NN}PM`;
-    expect(parseWithFormat(crlf(at(2025, at(2023, "인용")), header, at(2024, "옛것")), "ios-en").messages).toHaveLength(2);
+    expect(parseWithFormat(crlf(at(2025, at(2023, "인용")), header, at(2024, "옛것")), "ios-en").messages).toHaveLength(
+      2,
+    );
   });
 
   it("leaves a time somebody typed in their message", () => {
@@ -466,7 +555,14 @@ describe("one chat exported from every platform", () => {
   });
 
   it("knows a call in English", () => {
-    for (const t of ["Voice Memo", "Live Talk started", "Live Talk ended 00:48", "Missed Voice Call", "Cancelled Voice Call", "Missed Call"]) {
+    for (const t of [
+      "Voice Memo",
+      "Live Talk started",
+      "Live Talk ended 00:48",
+      "Missed Voice Call",
+      "Cancelled Voice Call",
+      "Missed Call",
+    ]) {
       expect(classify(t, "가온")).toBe(Kind.Voice);
     }
   });

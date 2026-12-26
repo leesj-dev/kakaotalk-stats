@@ -49,12 +49,14 @@ interface Column {
   members: number[];
 }
 
-const sumOf = (source: Uint32Array, row: number, column: Column) => column.members.reduce((n, s) => n + source[row + s], 0);
+const sumOf = (source: Uint32Array, row: number, column: Column) =>
+  column.members.reduce((n, s) => n + source[row + s], 0);
 
 /** Rows of per-speaker figures, folded into one figure per column. */
 function project(source: Uint32Array, rows: number, speakers: number, columns: Column[]): Uint32Array {
   const out = new Uint32Array(rows * columns.length);
-  for (let p = 0; p < rows; p++) columns.forEach((c, i) => (out[p * columns.length + i] = sumOf(source, p * speakers, c)));
+  for (let p = 0; p < rows; p++)
+    columns.forEach((c, i) => (out[p * columns.length + i] = sumOf(source, p * speakers, c)));
   return out;
 }
 
@@ -77,10 +79,7 @@ export function Rhythm({ report }: { report: Report }) {
     return others === null ? own : [...own, { key: "others", ...others }];
   }, [report, speakers]);
 
-  const grainValues = useMemo(
-    () => project(grain.source, grain.periods.length, S, series),
-    [grain, series, S],
-  );
+  const grainValues = useMemo(() => project(grain.source, grain.periods.length, S, series), [grain, series, S]);
 
   const ticksFor = (room: number) => monthTicks(grain, room);
   const N = series.length;
@@ -113,19 +112,12 @@ export function Rhythm({ report }: { report: Report }) {
             {
               id: "calendar",
               label: "달력",
-              render: () => (
-                <CalendarHeatmap
-                  days={time.days}
-                  counts={time.dailyTotal}
-                />
-              ),
+              render: () => <CalendarHeatmap days={time.days} counts={time.dailyTotal} />,
             },
             {
               id: "bars",
               label: "막대",
-              render: () => (
-                <DayColumns days={time.days} counts={time.dailyTotal} />
-              ),
+              render: () => <DayColumns days={time.days} counts={time.dailyTotal} />,
             },
             {
               id: "table",
@@ -138,10 +130,7 @@ export function Rhythm({ report }: { report: Report }) {
                     .sort((a, b) => b.value - a.value)
                     .slice(0, 40)
                     .map((row) => (
-                      <DataRow
-                        key={row.day}
-                        cells={[formatDay(row.day), formatCount(row.value)]}
-                      />
+                      <DataRow key={row.day} cells={[formatDay(row.day), formatCount(row.value)]} />
                     ))}
                 </DataTable>
               ),
@@ -151,11 +140,7 @@ export function Rhythm({ report }: { report: Report }) {
 
         <Pair>
           <Figure title="시간대별 메시지">
-            <ActivityClock
-              byHour={time.byHour}
-              bySpeaker={hourBySpeaker}
-              speakers={series}
-            />
+            <ActivityClock byHour={time.byHour} bySpeaker={hourBySpeaker} speakers={series} />
           </Figure>
 
           <Figure title="요일별 메시지">
@@ -212,9 +197,7 @@ export function Rhythm({ report }: { report: Report }) {
             {
               id: "table",
               label: "표",
-              render: () => (
-                <VolumeTable columns={series} time={time} S={S} />
-              ),
+              render: () => <VolumeTable columns={series} time={time} S={S} />,
             },
           ]}
         />
@@ -291,12 +274,7 @@ function VolumeTable({ columns, time, S }: { columns: Column[]; time: TimeReport
     <DataTable head={["달", "합계", ...columns.map((c) => c.label)]}>
       {time.months.map((m, p) => {
         const row = columns.map((c) => sumOf(time.monthlyBySpeaker, p * S, c));
-        return (
-          <DataRow
-            key={m}
-            cells={[formatMonth(m), formatCount(sum(row)), ...row.map((v) => formatCount(v))]}
-          />
-        );
+        return <DataRow key={m} cells={[formatMonth(m), formatCount(sum(row)), ...row.map((v) => formatCount(v))]} />;
       })}
     </DataTable>
   );

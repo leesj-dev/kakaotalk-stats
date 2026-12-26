@@ -17,9 +17,11 @@ export function WordSearch({
   const [found, setFound] = useState<{ use: WordUse; periods: Periods | null } | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // oxlint-disable-next-line react/set-state-in-effect -- the input follows a query chosen elsewhere
   useEffect(() => setDraft(query), [query]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- drop the old result before asking again
     setFound(null);
     setFailed(false);
     if (query === "") return;

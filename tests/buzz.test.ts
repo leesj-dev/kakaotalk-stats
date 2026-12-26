@@ -18,7 +18,8 @@ import { corpusOf } from "./helpers";
  * is known.
  */
 const PEOPLE = ["가온", "나래", "다솜", "라온"];
-const NOUNS = "학교 회사 점심 저녁 커피 버스 영화 게임 운동 과제 도서관 친구 날씨 주말 병원 치킨 노래 축구 신발 가방".split(" ");
+const NOUNS =
+  "학교 회사 점심 저녁 커피 버스 영화 게임 운동 과제 도서관 친구 날씨 주말 병원 치킨 노래 축구 신발 가방".split(" ");
 
 interface Plant {
   forms: string[];
@@ -31,13 +32,19 @@ interface Plant {
 function year(plants: Plant[], perMonth = 600): RawMessage[] {
   let seed = 11;
   const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const pick = <T,>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
 
   const messages: RawMessage[] = [];
   for (let month = 0; month < 12; month++) {
     for (let k = 0; k < perMonth; k++) {
       const speaker = pick(PEOPLE);
-      let text = pick([`${pick(NOUNS)} 가는 중`, `오늘 ${pick(NOUNS)} 어때`, "ㅋㅋㅋㅋ", "ㅇㅇ", `${pick(NOUNS)}에서 보자`]);
+      let text = pick([
+        `${pick(NOUNS)} 가는 중`,
+        `오늘 ${pick(NOUNS)} 어때`,
+        "ㅋㅋㅋㅋ",
+        "ㅇㅇ",
+        `${pick(NOUNS)}에서 보자`,
+      ]);
       for (const p of plants) {
         const active = month >= p.from && month <= p.to && (p.who ?? PEOPLE).includes(speaker);
         if (active && random() < 0.06) text = `${text} ${pick(p.forms)}`;
@@ -75,7 +82,9 @@ describe("buzzwords", () => {
 
   it("names the keenest user in the chronicle, not the first", () => {
     const words = [...buzz.current, ...buzz.past];
-    const told = report.chronicle.flatMap((e) => (e.kind === "buzz" ? [{ speaker: e.speaker, people: words.find((w) => w.word === e.word)!.people }] : []));
+    const told = report.chronicle.flatMap((e) =>
+      e.kind === "buzz" ? [{ speaker: e.speaker, people: words.find((w) => w.word === e.word)!.people }] : [],
+    );
     expect(told.length).toBeGreaterThan(0);
     for (const { speaker, people } of told) {
       expect(people.find((p) => p.speaker === speaker)!.count).toBe(Math.max(...people.map((p) => p.count)));

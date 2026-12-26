@@ -1,41 +1,45 @@
 <!doctype html>
 <html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="카카오톡 대화 파일로 유행어, 시간대, 답장 속도, 관계를 분석합니다. 파일은 이 브라우저 밖으로 나가지 않습니다."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)" />
+    <title>톡결산 - 카카오톡 대화 분석</title>
 
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="description" content="카카오톡 대화 파일로 유행어, 시간대, 답장 속도, 관계를 분석합니다. 파일은 이 브라우저 밖으로 나가지 않습니다." />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)" />
-  <title>톡결산 - 카카오톡 대화 분석</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="canonical" href="https://kakaotalk.leesj.me/" />
 
-  <link rel="icon" href="/favicon.ico" sizes="32x32" />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/site.webmanifest" />
-  <link rel="canonical" href="https://kakaotalk.leesj.me/" />
+    <!-- Link previews. Crawlers do not resolve relative addresses. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="톡결산" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:url" content="https://kakaotalk.leesj.me/" />
+    <meta property="og:title" content="톡결산 - 카카오톡 대화 분석" />
+    <meta
+      property="og:description"
+      content="카카오톡 대화 파일로 유행어, 시간대, 답장 속도, 관계를 분석합니다. 파일은 이 브라우저 밖으로 나가지 않습니다."
+    />
+    <meta property="og:image" content="https://kakaotalk.leesj.me/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="톡결산. 유행어의 사용량 막대그래프가 담긴 노란 말풍선" />
+    <meta name="twitter:card" content="summary_large_image" />
 
-  <!-- Link previews. Crawlers do not resolve relative addresses. -->
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="톡결산" />
-  <meta property="og:locale" content="ko_KR" />
-  <meta property="og:url" content="https://kakaotalk.leesj.me/" />
-  <meta property="og:title" content="톡결산 - 카카오톡 대화 분석" />
-  <meta property="og:description" content="카카오톡 대화 파일로 유행어, 시간대, 답장 속도, 관계를 분석합니다. 파일은 이 브라우저 밖으로 나가지 않습니다." />
-  <meta property="og:image" content="https://kakaotalk.leesj.me/og.png" />
-  <meta property="og:image:type" content="image/png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="톡결산. 유행어의 사용량 막대그래프가 담긴 노란 말풍선" />
-  <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="%BASE_URL%fonts/wanted-sans/WantedSansVariable.css" />
+  </head>
 
-  <link rel="stylesheet" href="%BASE_URL%fonts/wanted-sans/WantedSansVariable.css" />
-</head>
-
-<body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
-</body>
-
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

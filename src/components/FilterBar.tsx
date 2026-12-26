@@ -53,7 +53,17 @@ export function FilterBar({ report, period = true }: { report: Report; period?: 
           />
         </div>
       )}
-      {period && last > first && <DateFilter key={`${from}-${to}`} first={first} last={last} from={from} to={to} custom={custom} onApply={apply} />}
+      {period && last > first && (
+        <DateFilter
+          key={`${from}-${to}`}
+          first={first}
+          last={last}
+          from={from}
+          to={to}
+          custom={custom}
+          onApply={apply}
+        />
+      )}
       <SpeakerFilter report={report} />
     </div>
   );
@@ -142,6 +152,7 @@ function SpeakerFilter({ report }: { report: Report }) {
   const [speakers, setSpeakers] = useState<SpeakerSummary[] | null>(null);
   const [excluded, setExcluded] = useState<Set<number>>(() => new Set(report.excluded));
 
+  // oxlint-disable-next-line react/set-state-in-effect -- the toggles follow the applied filter
   useEffect(() => setExcluded(new Set(report.excluded)), [report.excluded]);
 
   useEffect(() => {

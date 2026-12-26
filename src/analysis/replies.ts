@@ -146,11 +146,7 @@ export interface ReplyReport {
   monthlyFastBySpeaker: Float64Array[];
 }
 
-export function analyzeReplies(
-  view: View,
-  events: ReplyEvents,
-  speakerCount: number,
-): ReplyReport {
+export function analyzeReplies(view: View, events: ReplyEvents, speakerCount: number): ReplyReport {
   const resolutionMs = SOURCE_RESOLUTION_MS[view.corpus.format];
 
   const buckets: number[][] = Array.from({ length: speakerCount }, () => []);

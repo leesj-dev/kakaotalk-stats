@@ -21,13 +21,25 @@ export function Portrait({ name, color, size = 52 }: { name: string; color: stri
 const COLUMNS = { 2: "grid-cols-2 gap-x-6", 3: "grid-cols-3 gap-x-4", 4: "grid-cols-4 gap-x-4" } as const;
 
 /** Labels over figures, a few to a row. */
-export function Facts({ items, tone, columns = 2 }: { items: Array<[string, string]>; tone: Tone; columns?: 2 | 3 | 4 }) {
+export function Facts({
+  items,
+  tone,
+  columns = 2,
+}: {
+  items: Array<[string, string]>;
+  tone: Tone;
+  columns?: 2 | 3 | 4;
+}) {
   return (
     <dl className={`grid shrink-0 gap-y-4 ${COLUMNS[columns]}`}>
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className={`text-[19px] ${toneOf(tone).soft}`}>{label}</dt>
-          <dd className={`mt-0.5 truncate font-extrabold tracking-[-0.035em] ${columns === 2 ? "text-[31px]" : "text-[28px]"}`}>{value}</dd>
+          <dd
+            className={`mt-0.5 truncate font-extrabold tracking-[-0.035em] ${columns === 2 ? "text-[31px]" : "text-[28px]"}`}
+          >
+            {value}
+          </dd>
         </div>
       ))}
     </dl>
@@ -35,7 +47,19 @@ export function Facts({ items, tone, columns = 2 }: { items: Array<[string, stri
 }
 
 /** 24 columns with the busiest one picked out. */
-export function HourColumns({ hours, peak, color, rest, height }: { hours: ArrayLike<number>; peak: number; color: string; rest: string; height: number }) {
+export function HourColumns({
+  hours,
+  peak,
+  color,
+  rest,
+  height,
+}: {
+  hours: ArrayLike<number>;
+  peak: number;
+  color: string;
+  rest: string;
+  height: number;
+}) {
   const max = Math.max(1, ...Array.from(hours));
   return (
     <div className="flex items-end gap-1" style={{ height }}>

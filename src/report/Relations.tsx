@@ -33,7 +33,14 @@ export function Relations({ report }: { report: Report }) {
     };
   }, [speakers, network]);
 
-  const pairs = network.pairs.filter((p) => p.mutual >= pairFloor(network) && speakers.some((s) => s.index === p.a) && speakers.some((s) => s.index === p.b)).slice(0, 8);
+  const pairs = network.pairs
+    .filter(
+      (p) =>
+        p.mutual >= pairFloor(network) &&
+        speakers.some((s) => s.index === p.a) &&
+        speakers.some((s) => s.index === p.b),
+    )
+    .slice(0, 8);
 
   if (speakers.length < 2 || network.total === 0) return <Empty>주고받은 답장이 없습니다.</Empty>;
 
@@ -54,8 +61,16 @@ export function Relations({ report }: { report: Report }) {
   };
   const lulls = [
     { title: "침묵을 깬 사람", note: "하루 넘게 조용하던 방에서 먼저 말한 횟수입니다.", values: m.icebreaks },
-    { title: "답이 없어 한 번 더", note: "아무도 답하지 않아 10분 넘게 지난 뒤 다시 보낸 횟수입니다.", values: m.nudges },
-    { title: "답을 못 받은 질문", note: "물음표로 끝난 뒤 세 시간 안에 아무도 답하지 않은 횟수입니다.", values: m.unanswered },
+    {
+      title: "답이 없어 한 번 더",
+      note: "아무도 답하지 않아 10분 넘게 지난 뒤 다시 보낸 횟수입니다.",
+      values: m.nudges,
+    },
+    {
+      title: "답을 못 받은 질문",
+      note: "물음표로 끝난 뒤 세 시간 안에 아무도 답하지 않은 횟수입니다.",
+      values: m.unanswered,
+    },
   ].filter((l) => l.values.some((v) => v > 0));
 
   const nameOf = (i: number) => report.speakers[i];
@@ -67,22 +82,14 @@ export function Relations({ report }: { report: Report }) {
           title="답장 상대"
           note={`1.0은 각자의 답장 수로 예상되는 횟수입니다.${others === null ? "" : ` 메시지가 많은 ${speakers.length}명만 표시합니다.`}`}
         >
-          <MatrixHeatmap
-            names={names}
-            counts={counts}
-            ratios={ratios}
-          />
+          <MatrixHeatmap names={names} counts={counts} ratios={ratios} />
         </Figure>
 
         <Figure
           title="주고받은 답장"
           note={others === null ? undefined : `메시지가 많은 ${speakers.length}명만 표시합니다.`}
         >
-          <Chord
-            names={names}
-            colors={colors}
-            counts={counts}
-          />
+          <Chord names={names} colors={colors} counts={counts} />
         </Figure>
       </Pair>
 
@@ -93,29 +100,27 @@ export function Relations({ report }: { report: Report }) {
           {
             id: "chart",
             label: "카드",
-            render: () => pairs.length === 0 ? <Empty>아직 비교할 만큼 답장을 주고받은 사이가 없습니다.</Empty> : (
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {pairs.map((p) => (
-                  <li
-                    key={`${p.a}-${p.b}`}
-                    className="min-w-0 rounded-2xl bg-paper-deep px-5 py-4"
-                  >
-                    <div className="flex items-baseline justify-between gap-4">
-                      <p className="min-w-0 truncate font-bold">
-                        {nameOf(p.a)}, {nameOf(p.b)}
+            render: () =>
+              pairs.length === 0 ? (
+                <Empty>아직 비교할 만큼 답장을 주고받은 사이가 없습니다.</Empty>
+              ) : (
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {pairs.map((p) => (
+                    <li key={`${p.a}-${p.b}`} className="min-w-0 rounded-2xl bg-paper-deep px-5 py-4">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <p className="min-w-0 truncate font-bold">
+                          {nameOf(p.a)}, {nameOf(p.b)}
+                        </p>
+                        <p className="shrink-0 text-lg font-extrabold tabular-nums">{p.ratio.toFixed(2)}배</p>
+                      </div>
+                      <p className="mt-1.5 text-sm text-ink-3">
+                        답장 {formatCount(p.mutual)}번, 균형 {p.reciprocity.toFixed(2)}, 중앙값{" "}
+                        {formatReplyTime(p.medianMs, report.replies.resolutionMs)}
                       </p>
-                      <p className="shrink-0 text-lg font-extrabold tabular-nums">
-                        {p.ratio.toFixed(2)}
-                        배
-                      </p>
-                    </div>
-                    <p className="mt-1.5 text-sm text-ink-3">
-                      답장 {formatCount(p.mutual)}번, 균형 {p.reciprocity.toFixed(2)}, 중앙값 {formatReplyTime(p.medianMs, report.replies.resolutionMs)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            ),
+                    </li>
+                  ))}
+                </ul>
+              ),
           },
           {
             id: "table",
@@ -150,9 +155,7 @@ export function Relations({ report }: { report: Report }) {
           {bars(sessions.opener, true)}
         </Figure>
 
-        <Figure title="마지막으로 말한 대화">
-          {bars(sessions.closer, true)}
-        </Figure>
+        <Figure title="마지막으로 말한 대화">{bars(sessions.closer, true)}</Figure>
       </Pair>
 
       {(lulls.length > 0 || m.mentionTotal > 0) && (

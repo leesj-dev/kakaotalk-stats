@@ -353,14 +353,22 @@ export function analyzeMoments(view: View, sessions: Sessions, speakerCount: num
     const waited = (next < 0 ? view.range.to : corpus.ts[next]) - corpus.ts[last];
     const answered = waited <= REPLY_CAP_MS && (next < 0 || corpus.speaker[next] !== corpus.speaker[last]);
     const spoken = isWritten(corpus.kind[last]);
-    if (!answered && spoken && /[?？][ㅋㅎㅠㅜ\s]*$/.test(messageText(corpus, last))) unanswered[corpus.speaker[last]]++;
+    if (!answered && spoken && /[?？][ㅋㅎㅠㅜ\s]*$/.test(messageText(corpus, last)))
+      unanswered[corpus.speaker[last]]++;
     const count = to - from + 1;
     if (longestSession !== null && count <= longestSession.messages) continue;
-    longestSession = { from: corpus.ts[idx[from]], to: corpus.ts[last], messages: count, people: 0, opener: corpus.speaker[idx[from]] };
+    longestSession = {
+      from: corpus.ts[idx[from]],
+      to: corpus.ts[last],
+      messages: count,
+      people: 0,
+      opener: corpus.speaker[idx[from]],
+    };
   }
   if (longestSession !== null) {
     const people = new Set<number>();
-    for (const i of idx) if (corpus.ts[i] >= longestSession.from && corpus.ts[i] <= longestSession.to) people.add(corpus.speaker[i]);
+    for (const i of idx)
+      if (corpus.ts[i] >= longestSession.from && corpus.ts[i] <= longestSession.to) people.add(corpus.speaker[i]);
     longestSession.people = people.size;
   }
 

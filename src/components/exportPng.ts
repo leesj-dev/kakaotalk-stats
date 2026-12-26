@@ -53,8 +53,7 @@ export async function exportNodeToPng(
       scale,
       backgroundColor: surface,
       features: { restoreScrollPosition: true },
-      filter: (element) =>
-        !(element instanceof HTMLElement && element.dataset.exportHide === "true"),
+      filter: (element) => !(element instanceof HTMLElement && element.dataset.exportHide === "true"),
     });
 
     const link = document.createElement("a");

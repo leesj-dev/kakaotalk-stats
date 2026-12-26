@@ -41,7 +41,9 @@ export function WordCard({
         ref={card}
         className={[
           "flex flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8",
-          now ? "rounded-[1.75rem_1.75rem_6px_1.75rem] bg-now text-now-ink" : "rounded-[6px_1.75rem_1.75rem_1.75rem] bg-paper-deep",
+          now
+            ? "rounded-[1.75rem_1.75rem_6px_1.75rem] bg-now text-now-ink"
+            : "rounded-[6px_1.75rem_1.75rem_1.75rem] bg-paper-deep",
         ].join(" ")}
       >
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
@@ -53,7 +55,11 @@ export function WordCard({
             <p className="display text-[1.6rem]">
               {formatCount(use.total)}번, {use.people.length}명
             </p>
-            <SaveImage target={card} title={use.word} className={`hover:bg-black/8 ${now ? "" : "dark:hover:bg-white/10"}`} />
+            <SaveImage
+              target={card}
+              title={use.word}
+              className={`hover:bg-black/8 ${now ? "" : "dark:hover:bg-white/10"}`}
+            />
           </div>
         </div>
 
@@ -89,7 +95,11 @@ export function WordCard({
             </div>
             <div className={`relative mt-2 h-5 text-[0.8125rem] ${sub}`}>
               {monthTicks(periods, width).map((t) => (
-                <span key={t.at} className="absolute whitespace-nowrap" style={{ left: `${Math.min(t.at, 0.95) * 100}%` }}>
+                <span
+                  key={t.at}
+                  className="absolute whitespace-nowrap"
+                  style={{ left: `${Math.min(t.at, 0.95) * 100}%` }}
+                >
                   {t.label}
                 </span>
               ))}

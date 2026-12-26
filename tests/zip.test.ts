@@ -29,7 +29,7 @@ function zip(entries: Array<{ name: string; body: string; store?: boolean; locke
   end.writeUInt16LE(entries.length, 10);
   end.writeUInt32LE(offset, 16);
   const all = Buffer.concat([...locals, ...central, end]);
-  return all.buffer.slice(all.byteOffset, all.byteOffset + all.length) as ArrayBuffer;
+  return all.buffer.slice(all.byteOffset, all.byteOffset + all.length);
 }
 
 const text = (b: ArrayBuffer) => new TextDecoder().decode(b);
@@ -59,7 +59,10 @@ describe("zip", () => {
     expect(archive.byteLength).toBeLessThan(20_000);
     await expect(unzipTexts(archive, 1_000_000)).rejects.toThrow("너무 커서");
     // The limit is for the whole archive.
-    const two = zip([{ name: "a.txt", body: "0".repeat(700_000) }, { name: "b.txt", body: "0".repeat(700_000), store: true }]);
+    const two = zip([
+      { name: "a.txt", body: "0".repeat(700_000) },
+      { name: "b.txt", body: "0".repeat(700_000), store: true },
+    ]);
     await expect(unzipTexts(two, 1_000_000)).rejects.toThrow("너무 커서");
     expect(await unzipTexts(two)).toHaveLength(2);
   });

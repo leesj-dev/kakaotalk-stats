@@ -63,21 +63,25 @@ export async function analyze(
       pool?.close();
     }
   }
-  return buildReport(corpus, {
-    range,
-    roster,
-    tokenizer,
-    onProgress: (stage, done, total) => {
-      // The slow half of these two stages already ran above. Naming them again
-      // would look like the analysis had gone back a step.
-      if (morph && stage === STAGE_BUZZ) {
-        if (wordsRead) progress?.({ stage: "결과 정리하는 중", done: 0, total: 1 });
-        return;
-      }
-      if (wordsRead && stage === STAGE_WORDS) return;
-      progress?.({ stage, done, total });
+  return buildReport(
+    corpus,
+    {
+      range,
+      roster,
+      tokenizer,
+      onProgress: (stage, done, total) => {
+        // The slow half of these two stages already ran above. Naming them again
+        // would look like the analysis had gone back a step.
+        if (morph && stage === STAGE_BUZZ) {
+          if (wordsRead) progress?.({ stage: "결과 정리하는 중", done: 0, total: 1 });
+          return;
+        }
+        if (wordsRead && stage === STAGE_WORDS) return;
+        progress?.({ stage, done, total });
+      },
     },
-  }, ready);
+    ready,
+  );
 }
 
 async function finishBetweenMessages<T>(steps: Generator<void, T>): Promise<T> {

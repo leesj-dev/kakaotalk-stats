@@ -23,25 +23,22 @@ interface BucketDatum {
  * The ramp is ordinal (fast → slow), not categorical: these buckets have a
  * natural order, so one hue light-to-dark is the correct encoding.
  */
-export function BucketBars({
-  data,
-  buckets,
-}: {
-  data: BucketDatum[];
-  buckets: readonly string[];
-}) {
+export function BucketBars({ data, buckets }: { data: BucketDatum[]; buckets: readonly string[] }) {
   const [ref, width] = useMeasure<HTMLDivElement>();
   const { tip, show, hide } = useTooltip(ref);
 
   // Start above the palest step so the first bucket still reads against paper.
-  const colorOf = (i: number) =>
-    sequentialColor(0.28 + (i / Math.max(1, buckets.length - 1)) * 0.62);
+  const colorOf = (i: number) => sequentialColor(0.28 + (i / Math.max(1, buckets.length - 1)) * 0.62);
 
   return (
     <div ref={ref} className="relative">
       <ul className="space-y-3">
         {data.map((d) => (
-          <li key={d.key} className="grid items-center gap-3" style={{ gridTemplateColumns: "minmax(4rem,6rem) 1fr auto" }}>
+          <li
+            key={d.key}
+            className="grid items-center gap-3"
+            style={{ gridTemplateColumns: "minmax(4rem,6rem) 1fr auto" }}
+          >
             <span className="truncate text-sm font-medium">{d.label}</span>
 
             <span className="flex h-6 gap-px overflow-hidden rounded-md">
@@ -70,9 +67,7 @@ export function BucketBars({
               )}
             </span>
 
-            <span className="tabular-nums text-sm text-ink-2">
-              {(d.values[0] * 100).toFixed(0)}%
-            </span>
+            <span className="tabular-nums text-sm text-ink-2">{(d.values[0] * 100).toFixed(0)}%</span>
           </li>
         ))}
       </ul>

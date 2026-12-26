@@ -35,10 +35,7 @@ export function Records({ report }: { report: Report }) {
   if (overview.messages === 0) return <Empty>메시지가 없습니다.</Empty>;
 
   const bars = (values: ArrayLike<number>, format: (v: number) => string, sub?: (v: number) => string): ReactNode => (
-    <RankedBars
-      data={barsOf(speakers, values).map((bar) => ({ ...bar, sub: sub?.(bar.value) }))}
-      format={format}
-    />
+    <RankedBars data={barsOf(speakers, values).map((bar) => ({ ...bar, sub: sub?.(bar.value) }))} format={format} />
   );
   const times = (v: number) => `${formatCount(v)}번`;
   const group = speakers.length >= 2;
@@ -48,7 +45,9 @@ export function Records({ report }: { report: Report }) {
       {m.first !== null && (
         <Figure title="첫 메시지" aside={`${formatLongDay(dayIndex(m.first.ts))} ${formatClock(m.first.ts)}`}>
           <p className="mb-1.5 text-sm text-ink-2">{report.speakers[m.first.speaker]}</p>
-          <p className="bubble w-fit max-w-full bg-paper-deep px-5 py-3.5 text-[1.1875rem] font-semibold">{m.first.text}</p>
+          <p className="bubble w-fit max-w-full bg-paper-deep px-5 py-3.5 text-[1.1875rem] font-semibold">
+            {m.first.text}
+          </p>
         </Figure>
       )}
 
@@ -78,7 +77,16 @@ export function Records({ report }: { report: Report }) {
             title="출석"
             note={`대화가 있던 ${formatCount(time.activeDays)}일 가운데 말한 날입니다.`}
             views={[
-              { id: "chart", label: "그래프", render: () => bars(m.attendance.map((a) => a.days), formatDays, (v) => formatPercent(v / time.activeDays)) },
+              {
+                id: "chart",
+                label: "그래프",
+                render: () =>
+                  bars(
+                    m.attendance.map((a) => a.days),
+                    formatDays,
+                    (v) => formatPercent(v / time.activeDays),
+                  ),
+              },
               {
                 id: "table",
                 label: "표",
@@ -86,7 +94,17 @@ export function Records({ report }: { report: Report }) {
                   <DataTable head={["이름", "말한 날", "연속", "가장 오래 비운 기간"]}>
                     {speakers.map((s) => {
                       const a = m.attendance[s.index];
-                      return <DataRow key={s.index} cells={[s.name, formatDays(a.days), stretchDays(a.streak), a.absence === null ? "없음" : `${stretchDays(a.absence)} (${stretchDates(a.absence)})`]} />;
+                      return (
+                        <DataRow
+                          key={s.index}
+                          cells={[
+                            s.name,
+                            formatDays(a.days),
+                            stretchDays(a.streak),
+                            a.absence === null ? "없음" : `${stretchDays(a.absence)} (${stretchDates(a.absence)})`,
+                          ]}
+                        />
+                      );
                     })}
                   </DataTable>
                 ),
@@ -104,9 +122,7 @@ export function Records({ report }: { report: Report }) {
           <Figure title="하루의 첫마디" note="오전 5시부터 다음 날 오전 5시까지를 하루로 봅니다.">
             {bars(m.dayFirsts, formatDays)}
           </Figure>
-          <Figure title="하루의 끝마디">
-            {bars(m.dayLasts, formatDays)}
-          </Figure>
+          <Figure title="하루의 끝마디">{bars(m.dayLasts, formatDays)}</Figure>
         </Pair>
       )}
 
@@ -118,11 +134,15 @@ export function Records({ report }: { report: Report }) {
             </Figure>
           )}
           {m.echoes.chains > 0 && (
-            <Figure title="따라 말하기" note={`다른 사람이 똑같은 말을 바로 이어 보낸 일이 ${formatCount(m.echoes.chains)}번 있었습니다. 웃음은 뺐습니다.`}>
+            <Figure
+              title="따라 말하기"
+              note={`다른 사람이 똑같은 말을 바로 이어 보낸 일이 ${formatCount(m.echoes.chains)}번 있었습니다. 웃음은 뺐습니다.`}
+            >
               {bars(m.echoes.joined, times)}
               {m.echoes.longest !== null && (
                 <p className="mt-5 text-sm text-ink-2">
-                  가장 길게 이어진 말은 {m.echoes.longest.people}명이 보낸 <strong className="font-semibold text-ink">‘{m.echoes.longest.text}’</strong>입니다.
+                  가장 길게 이어진 말은 {m.echoes.longest.people}명이 보낸{" "}
+                  <strong className="font-semibold text-ink">‘{m.echoes.longest.text}’</strong>입니다.
                 </p>
               )}
             </Figure>
@@ -134,8 +154,12 @@ export function Records({ report }: { report: Report }) {
         <Figure title="통화">
           <TileRow>
             <StatTile label="건 횟수" value={times(m.calls.total)} />
-            {m.calls.totalMs > 0 && <StatTile label="통화 시간" value={formatDuration(wholeMinutes(m.calls.totalMs))} />}
-            {m.calls.longestMs > 0 && <StatTile label="가장 긴 통화" value={formatDuration(wholeMinutes(m.calls.longestMs))} />}
+            {m.calls.totalMs > 0 && (
+              <StatTile label="통화 시간" value={formatDuration(wholeMinutes(m.calls.totalMs))} />
+            )}
+            {m.calls.longestMs > 0 && (
+              <StatTile label="가장 긴 통화" value={formatDuration(wholeMinutes(m.calls.longestMs))} />
+            )}
             {m.calls.missed > 0 && <StatTile label="받지 못한 통화" value={times(m.calls.missed)} />}
           </TileRow>
           {group && m.calls.total > 0 && <div className="mt-7">{bars(m.calls.placed, times)}</div>}

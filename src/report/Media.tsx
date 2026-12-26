@@ -46,7 +46,10 @@ export function Media({ report }: { report: Report }) {
             id: "chart",
             label: "그래프",
             render: () => (
-              <RankedBars data={kinds.map((k) => ({ key: k.label, label: k.label, value: k.value }))} format={(v) => formatCount(v)} />
+              <RankedBars
+                data={kinds.map((k) => ({ key: k.label, label: k.label, value: k.value }))}
+                format={(v) => formatCount(v)}
+              />
             ),
           },
           {
@@ -65,15 +68,27 @@ export function Media({ report }: { report: Report }) {
     );
   }
   if (group && media.items.photo > 0) {
-    figures.push(<Figure key="photos" title="사람별 사진">{people(media.photoItems, "장")}</Figure>);
+    figures.push(
+      <Figure key="photos" title="사람별 사진">
+        {people(media.photoItems, "장")}
+      </Figure>,
+    );
   }
   if (media.fileTypes.length > 0) {
     figures.push(
       <Figure key="types" title="파일 종류">
-        <RankedBars data={media.fileTypes.map((t) => ({ key: t.label, label: t.label, value: t.count }))} format={(v) => `${formatCount(v)}개`} />
+        <RankedBars
+          data={media.fileTypes.map((t) => ({ key: t.label, label: t.label, value: t.count }))}
+          format={(v) => `${formatCount(v)}개`}
+        />
       </Figure>,
     );
-    if (group) figures.push(<Figure key="files" title="사람별 파일">{people(media.file, "개")}</Figure>);
+    if (group)
+      figures.push(
+        <Figure key="files" title="사람별 파일">
+          {people(media.file, "개")}
+        </Figure>,
+      );
   }
 
   const rows: ReactNode[] = [];
@@ -96,7 +111,11 @@ export function Media({ report }: { report: Report }) {
         <Figure
           title="삭제된 메시지"
           aside={`모두 ${formatCount(media.total.deleted)}개`}
-          note={from < LONGER_WINDOW && to >= LONGER_WINDOW ? "2025년 8월부터 메시지를 지울 수 있는 시간이 5분에서 24시간으로 늘었습니다." : undefined}
+          note={
+            from < LONGER_WINDOW && to >= LONGER_WINDOW
+              ? "2025년 8월부터 메시지를 지울 수 있는 시간이 5분에서 24시간으로 늘었습니다."
+              : undefined
+          }
         >
           <ColumnChart
             data={months.map((m) => ({ key: String(m), label: label(m), value: perMonth.get(m) ?? 0 }))}

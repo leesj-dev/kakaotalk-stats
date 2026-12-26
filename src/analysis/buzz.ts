@@ -89,9 +89,7 @@ export function scan(
       const expected = (total * v) / volume;
       if (c <= expected) continue;
       const rest = total - c;
-      const score =
-        c * Math.log(c / expected) +
-        (rest === 0 ? 0 : rest * Math.log(rest / (total - expected)));
+      const score = c * Math.log(c / expected) + (rest === 0 ? 0 : rest * Math.log(rest / (total - expected)));
       if (best === null || score > best.score) {
         // Half a use of smoothing: a word never seen outside is not infinitely bursty.
         const ratio = c / v / ((rest + 0.5) / (volume - v));

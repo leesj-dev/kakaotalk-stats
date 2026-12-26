@@ -21,13 +21,16 @@ function wordsFor(e: ChronicleEvent, nameOf: (s: number) => string): { title: st
       return { title: `${formatCount(e.days)}일 침묵이 끝남`, detail: `먼저 말한 사람 ${nameOf(e.speaker)}` };
     case "member": {
       const more = e.names.length - NAMES_SHOWN;
-      return { title: `${e.names.slice(0, NAMES_SHOWN).join(", ")}${more > 0 ? ` 외 ${more}명` : ""} ${DONE[e.action]}` };
+      return {
+        title: `${e.names.slice(0, NAMES_SHOWN).join(", ")}${more > 0 ? ` 외 ${more}명` : ""} ${DONE[e.action]}`,
+      };
     }
   }
 }
 
 function dateOf(e: ChronicleEvent): string {
-  if (e.kind === "buzz") return e.unit === "month" ? `${dayIndexToParts(e.day).month}월` : `${formatMonthDay(e.day)} 주`;
+  if (e.kind === "buzz")
+    return e.unit === "month" ? `${dayIndexToParts(e.day).month}월` : `${formatMonthDay(e.day)} 주`;
   return formatMonthDay(e.day);
 }
 

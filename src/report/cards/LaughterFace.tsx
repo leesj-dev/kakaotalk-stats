@@ -19,7 +19,10 @@ export function LaughterFace({ report, speakers, tone }: FaceProps) {
   return (
     <>
       <Heading>웃음 결산</Heading>
-      <p className="mt-6 font-extrabold leading-none tracking-[-0.055em] text-now" style={{ fontSize: fit(`${formatCount(total)}자`, 118) }}>
+      <p
+        className="mt-6 font-extrabold leading-none tracking-[-0.055em] text-now"
+        style={{ fontSize: fit(`${formatCount(total)}자`, 118) }}
+      >
         {formatCount(total)}
         <span className="ml-2 text-[38px] tracking-normal text-white">자</span>
       </p>
@@ -37,7 +40,10 @@ export function LaughterFace({ report, speakers, tone }: FaceProps) {
                   메시지의 {formatPercent(l.rate)}, 평균 {l.meanLength.toFixed(1)}자
                 </span>
               </div>
-              <p className="mt-1.5 w-fit rounded-[5px_24px_24px_24px] px-5 py-1 font-extrabold leading-[1.3] tracking-[-0.02em] text-white" style={{ background: s.color, fontSize: rows.length <= 3 ? Math.min(60, 420 / letters) : 32 }}>
+              <p
+                className="mt-1.5 w-fit rounded-[5px_24px_24px_24px] px-5 py-1 font-extrabold leading-[1.3] tracking-[-0.02em] text-white"
+                style={{ background: s.color, fontSize: rows.length <= 3 ? Math.min(60, 420 / letters) : 32 }}
+              >
                 {"ㅋ".repeat(letters)}
               </p>
             </li>

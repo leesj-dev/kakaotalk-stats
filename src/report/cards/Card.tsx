@@ -43,8 +43,14 @@ export function Card({ name, file, tone, foot, children, register }: CardProps) 
 
   return (
     <li className="min-w-0">
-      <div className="relative overflow-hidden rounded-2xl ring-1 ring-rule [container-type:inline-size]" style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}>
-        <div className="absolute left-0 top-0 origin-top-left" style={{ width: WIDTH, height: HEIGHT, transform: `scale(calc(100cqw / ${WIDTH}px))` }}>
+      <div
+        className="relative overflow-hidden rounded-2xl ring-1 ring-rule [container-type:inline-size]"
+        style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
+      >
+        <div
+          className="absolute left-0 top-0 origin-top-left"
+          style={{ width: WIDTH, height: HEIGHT, transform: `scale(calc(100cqw / ${WIDTH}px))` }}
+        >
           <div
             ref={face}
             data-card={name}
@@ -59,7 +65,13 @@ export function Card({ name, file, tone, foot, children, register }: CardProps) 
           </div>
         </div>
       </div>
-      <button type="button" onClick={() => void save()} disabled={state === "working"} aria-label={`${name} 카드 저장`} className="btn mt-3 w-full">
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={state === "working"}
+        aria-label={`${name} 카드 저장`}
+        className="btn mt-3 w-full"
+      >
         {state === "working" ? "저장하는 중" : "이미지 저장"}
       </button>
       {state === "failed" && <p className="mt-2 text-sm text-danger">이미지를 저장하지 못했습니다.</p>}

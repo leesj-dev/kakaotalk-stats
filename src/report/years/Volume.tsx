@@ -39,7 +39,9 @@ export function Volume({
 
   const monthly = (room: number): AxisTick[] => {
     const step = (m1 - m0) * 38 <= room ? 1 : 2;
-    return MONTHS.slice(m0, m1).filter((_, i) => i % step === 0).map((m) => ({ at: (m.key - m0) / (m1 - m0), label: m.label }));
+    return MONTHS.slice(m0, m1)
+      .filter((_, i) => i % step === 0)
+      .map((m) => ({ at: (m.key - m0) / (m1 - m0), label: m.label }));
   };
   const daily = (room: number): AxisTick[] => {
     const dates = DATES.slice(d0, d1);
@@ -50,7 +52,9 @@ export function Volume({
       return dates.filter((_, i) => i % every === 0).map((d) => ({ at: (d.key - d0) / dates.length, label: d.label }));
     }
     const step = starts.length * 38 <= room ? 1 : 2;
-    return starts.filter((_, i) => i % step === 0).map((d) => ({ at: (d.key - d0) / dates.length, label: `${d.month}월` }));
+    return starts
+      .filter((_, i) => i % step === 0)
+      .map((d) => ({ at: (d.key - d0) / dates.length, label: `${d.month}월` }));
   };
 
   const views = [

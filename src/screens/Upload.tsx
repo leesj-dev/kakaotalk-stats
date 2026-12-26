@@ -9,19 +9,35 @@ const ACCEPT = ".txt,.csv,.zip";
 const GUIDES = [
   {
     device: "아이폰",
-    steps: ["채팅방 오른쪽 위 메뉴를 누릅니다.", "설정에서 대화 내용 내보내기를 누릅니다.", "파일 앱에 저장한 뒤 여기에 올립니다."],
+    steps: [
+      "채팅방 오른쪽 위 메뉴를 누릅니다.",
+      "설정에서 대화 내용 내보내기를 누릅니다.",
+      "파일 앱에 저장한 뒤 여기에 올립니다.",
+    ],
   },
   {
     device: "안드로이드",
-    steps: ["채팅방 오른쪽 위 메뉴를 누릅니다.", "설정에서 대화 내용 내보내기를 누릅니다.", "텍스트로 저장한 뒤 여기에 올립니다."],
+    steps: [
+      "채팅방 오른쪽 위 메뉴를 누릅니다.",
+      "설정에서 대화 내용 내보내기를 누릅니다.",
+      "텍스트로 저장한 뒤 여기에 올립니다.",
+    ],
   },
   {
     device: "Windows",
-    steps: ["채팅방 오른쪽 위 메뉴를 누릅니다.", "대화 내용에서 대화 내보내기를 누릅니다.", "저장한 txt 파일을 여기에 올립니다."],
+    steps: [
+      "채팅방 오른쪽 위 메뉴를 누릅니다.",
+      "대화 내용에서 대화 내보내기를 누릅니다.",
+      "저장한 txt 파일을 여기에 올립니다.",
+    ],
   },
   {
     device: "macOS",
-    steps: ["채팅방 오른쪽 위 메뉴를 누릅니다.", "채팅방 설정에서 대화 내용 저장을 누릅니다.", "저장한 csv 파일을 여기에 올립니다."],
+    steps: [
+      "채팅방 오른쪽 위 메뉴를 누릅니다.",
+      "채팅방 설정에서 대화 내용 저장을 누릅니다.",
+      "저장한 csv 파일을 여기에 올립니다.",
+    ],
   },
 ];
 
@@ -74,9 +90,14 @@ export function Upload() {
         <div>
           <img src="/favicon.svg" alt="" className="mb-5 size-14 sm:mb-6 sm:size-16" />
           <h1 className="display text-[clamp(2rem,6vw,3.5rem)]">톡결산</h1>
-          <p className="mt-4 text-[1.0625rem] text-ink-2">카카오톡 대화 파일로 유행어, 시간대, 답장 속도, 관계를 분석합니다.</p>
+          <p className="mt-4 text-[1.0625rem] text-ink-2">
+            카카오톡 대화 파일로 유행어, 시간대, 답장 속도, 관계를 분석합니다.
+          </p>
         </div>
-        <div aria-hidden="true" className="flex w-full max-w-lg flex-col gap-3 text-[1.0625rem] sm:text-[1.1875rem] lg:w-[32rem]">
+        <div
+          aria-hidden="true"
+          className="flex w-full max-w-lg flex-col gap-3 text-[1.0625rem] sm:text-[1.1875rem] lg:w-[32rem]"
+        >
           <p className="bubble self-start bg-paper-deep px-5 py-3">
             오늘 휴강이래 <strong className="font-extrabold">야르</strong>
           </p>
@@ -110,7 +131,9 @@ export function Upload() {
       >
         <div>
           <h2 className="display text-2xl">대화 파일 올리기</h2>
-          <p className="mt-2 text-ink-3">txt, csv, zip 지원. 나눠서 내보낸 파일은 함께 선택하세요. 파일은 이 브라우저 밖으로 나가지 않습니다.</p>
+          <p className="mt-2 text-ink-3">
+            txt, csv, zip 지원. 나눠서 내보낸 파일은 함께 선택하세요. 파일은 이 브라우저 밖으로 나가지 않습니다.
+          </p>
           {rejected && (
             <p role="alert" className="mt-2 text-danger">
               txt, csv, zip 파일만 올릴 수 있습니다.
@@ -118,10 +141,20 @@ export function Upload() {
           )}
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <button type="button" onClick={() => choose()} disabled={busy !== null} className="btn btn-now min-h-13 px-7 text-[1.0625rem]">
+          <button
+            type="button"
+            onClick={() => choose()}
+            disabled={busy !== null}
+            className="btn btn-now min-h-13 px-7 text-[1.0625rem]"
+          >
             파일 선택
           </button>
-          <button type="button" onClick={() => void loadSample(addFiles)} disabled={busy !== null} className="btn min-h-13 rounded-2xl bg-raised px-6 text-[1.0625rem]">
+          <button
+            type="button"
+            onClick={() => void loadSample(addFiles)}
+            disabled={busy !== null}
+            className="btn min-h-13 rounded-2xl bg-raised px-6 text-[1.0625rem]"
+          >
             예시 보기
           </button>
         </div>
@@ -167,7 +200,10 @@ export function Upload() {
             </div>
             <ul className="mt-5 space-y-2.5">
               {rooms.map((room) => (
-                <li key={room.roomId} className="rounded-[1.25rem] bg-paper-deep transition-colors hover:bg-paper-inset">
+                <li
+                  key={room.roomId}
+                  className="rounded-[1.25rem] bg-paper-deep transition-colors hover:bg-paper-inset"
+                >
                   <div className="flex items-center pr-2">
                     <button
                       type="button"
@@ -192,14 +228,21 @@ export function Upload() {
                       className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-ink"
                     >
                       <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-                        <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" d="M10 4v12M4 10h12" />
+                        <path
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          d="M10 4v12M4 10h12"
+                        />
                       </svg>
                     </button>
                     <button
                       type="button"
                       aria-label={`${room.roomName} 삭제`}
                       onClick={() => {
-                        if (confirm(`‘${room.roomName}’ 대화를 이 브라우저에서 삭제할까요?`)) void removeRoom(room.roomId);
+                        if (confirm(`‘${room.roomName}’ 대화를 이 브라우저에서 삭제할까요?`))
+                          void removeRoom(room.roomId);
                       }}
                       className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-danger"
                     >
@@ -218,7 +261,12 @@ export function Upload() {
                   {room.outdated && (
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-4 text-sm text-ink-2">
                       <p>대화를 읽는 방식이 바뀌었습니다. 파일을 다시 올리면 반영됩니다.</p>
-                      <button type="button" disabled={busy !== null} onClick={() => choose(room.roomId)} className="btn bg-raised">
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => choose(room.roomId)}
+                        className="btn bg-raised"
+                      >
                         파일 다시 올리기
                       </button>
                     </div>

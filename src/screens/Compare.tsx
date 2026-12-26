@@ -79,6 +79,7 @@ export function Compare() {
 
   useEffect(() => {
     void loadAllReports();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- reload when the list of rooms changes
   }, [loadAllReports, rooms]);
 
   const loaded = useMemo(
@@ -95,9 +96,7 @@ export function Compare() {
     if (loaded.length === 0) return [];
     // Scaled against the highest room on each measure, so the shape carries
     // magnitude rather than order.
-    const ceilings = ROOM_MEASURES.map((m) =>
-      Math.max(...loaded.map((r) => m.value(r)), Number.EPSILON),
-    );
+    const ceilings = ROOM_MEASURES.map((m) => Math.max(...loaded.map((r) => m.value(r)), Number.EPSILON));
     return loaded.slice(0, 8).map((report, i) => ({
       key: report.roomId,
       label: report.roomName,
@@ -155,9 +154,7 @@ export function Compare() {
         </div>
 
         <Figure title="대화방별 수치">
-          <DataTable
-            head={["대화방", "메시지", "인원", "기간", "대화 횟수", "답장 중앙값", "대화 한 번의 길이"]}
-          >
+          <DataTable head={["대화방", "메시지", "인원", "기간", "대화 횟수", "답장 중앙값", "대화 한 번의 길이"]}>
             {loaded.map((report) => (
               <DataRow
                 key={report.roomId}

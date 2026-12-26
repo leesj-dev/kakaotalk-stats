@@ -29,10 +29,7 @@ export function DataRow({ cells }: { cells: ReactNode[] }) {
   return (
     <tr className="border-b border-rule">
       {cells.map((cell, i) => (
-        <td
-          key={i}
-          className={["py-2 pr-4", i === 0 ? "text-ink" : "text-right tabular-nums text-ink-2"].join(" ")}
-        >
+        <td key={i} className={["py-2 pr-4", i === 0 ? "text-ink" : "text-right tabular-nums text-ink-2"].join(" ")}>
           {cell}
         </td>
       ))}

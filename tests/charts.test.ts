@@ -18,7 +18,13 @@ describe("niceTicks", () => {
 
 describe("monotonePath", () => {
   it("never leaves the range of the two points it joins", () => {
-    const points: Array<[number, number]> = [[0, 100], [10, 100], [20, 0], [30, 5], [40, 90]];
+    const points: Array<[number, number]> = [
+      [0, 100],
+      [10, 100],
+      [20, 0],
+      [30, 5],
+      [40, 90],
+    ];
     const segments = monotonePath(points).split("C").slice(1);
     expect(segments).toHaveLength(4);
     segments.forEach((segment, i) => {

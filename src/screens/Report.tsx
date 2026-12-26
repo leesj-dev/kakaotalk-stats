@@ -38,6 +38,7 @@ export function Report() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- scroll to the top when the section changes
   }, [section]);
 
   if (report === null) return null;
@@ -59,7 +60,10 @@ export function Report() {
         <div className="flex items-center justify-between lg:px-2">
           <Brand />
         </div>
-        <nav aria-label="리포트" className="scroll-x sticky top-0 z-30 -mx-4 mb-4 mt-2 flex shrink-0 gap-1 bg-paper px-4 py-2 sm:-mx-8 sm:px-8 lg:static lg:m-0 lg:flex-col lg:overflow-visible lg:p-0">
+        <nav
+          aria-label="리포트"
+          className="scroll-x sticky top-0 z-30 -mx-4 mb-4 mt-2 flex shrink-0 gap-1 bg-paper px-4 py-2 sm:-mx-8 sm:px-8 lg:static lg:m-0 lg:flex-col lg:overflow-visible lg:p-0"
+        >
           {sections.map((s) => (
             <button
               key={s.id}

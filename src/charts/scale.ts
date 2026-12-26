@@ -75,8 +75,7 @@ export const HOUR_PERIODS: AxisPeriod[] = Array.from({ length: 24 }, (_, h) => (
 /** Where each month, or each few months, starts along the axis. */
 export function monthTicks(periods: Buckets, room: number): AxisTick[] {
   const P = periods.keys.length;
-  const parts = (key: number) =>
-    periods.unit === "month" ? monthIndexToParts(key) : dayIndexToParts(key);
+  const parts = (key: number) => (periods.unit === "month" ? monthIndexToParts(key) : dayIndexToParts(key));
   const first = parts(periods.keys[0]);
   const last = parts(periods.keys[P - 1]);
   const from = first.year * 12 + first.month - 1;
@@ -98,7 +97,8 @@ export function monthTicks(periods: Buckets, room: number): AxisTick[] {
     const at =
       periods.unit === "month"
         ? (m - periods.keys[0]) / P
-        : (Date.UTC(Math.floor(m / 12), m % 12, 1) / DAY_MS - periods.keys[0]) / (P * (periods.unit === "week" ? 7 : 1));
+        : (Date.UTC(Math.floor(m / 12), m % 12, 1) / DAY_MS - periods.keys[0]) /
+          (P * (periods.unit === "week" ? 7 : 1));
     if (at < 0) continue;
     const year = m % 12 === 0 && first.year !== last.year;
     out.push({ at, label: year ? `${Math.floor(m / 12)}년` : `${(m % 12) + 1}월` });

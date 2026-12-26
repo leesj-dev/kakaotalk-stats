@@ -46,7 +46,12 @@ describe("system lines and speech", () => {
 
 describe("numbers", () => {
   it("keeps silent weeks on the axis", () => {
-    const { time } = report(roomOf([[at(1), "가온", "하나"], [at(100), "나린", "둘"]]));
+    const { time } = report(
+      roomOf([
+        [at(1), "가온", "하나"],
+        [at(100), "나린", "둘"],
+      ]),
+    );
     expect(time.weeks).toHaveLength(15);
     expect(time.weeks[1] - time.weeks[0]).toBe(7);
   });
@@ -58,13 +63,22 @@ describe("numbers", () => {
   });
 
   it("counts only the people who spoke in the range", () => {
-    const corpus = roomOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"], [at(50), "가온", "셋"]]);
+    const corpus = roomOf([
+      [at(1), "가온", "하나"],
+      [at(1, 1), "나린", "둘"],
+      [at(50), "가온", "셋"],
+    ]);
     const range = { from: at(40).getTime(), to: at(60).getTime() };
     expect(buildReport(corpus, { tokenizer: null, range }).overview.speakers).toBe(1);
   });
 
   it("gives a shared or uncontested first place to nobody", () => {
-    const { traits } = report(roomOf([[at(1), "가온", "뭐해?"], [at(1, 1), "나린", "뭐해?"]]));
+    const { traits } = report(
+      roomOf([
+        [at(1), "가온", "뭐해?"],
+        [at(1, 1), "나린", "뭐해?"],
+      ]),
+    );
     const same = traits.map((t) => ({ ...t, messages: 100, questionRate: 0.9 }));
     const asks = (ts: SpeakerTraits[]) => awardTitles(ts, 200).filter((t) => t.label === "질문왕");
     expect(asks(same)).toEqual([]);
@@ -86,7 +100,12 @@ describe("numbers", () => {
   });
 
   it("asks for ten replies before ranking a pair", () => {
-    const { network } = report(roomOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"]]));
+    const { network } = report(
+      roomOf([
+        [at(1), "가온", "하나"],
+        [at(1, 1), "나린", "둘"],
+      ]),
+    );
     expect(pairFloor(network)).toBe(10);
   });
 });
@@ -117,7 +136,16 @@ describe("the fastest to reply", () => {
   });
 
   it("is nobody when nobody replied enough", () => {
-    expect(fastestReplier(report(roomOf([[at(1), "가온", "하나"], [at(1, 1), "나린", "둘"]])))).toBeNull();
+    expect(
+      fastestReplier(
+        report(
+          roomOf([
+            [at(1), "가온", "하나"],
+            [at(1, 1), "나린", "둘"],
+          ]),
+        ),
+      ),
+    ).toBeNull();
   });
 });
 
@@ -133,7 +161,10 @@ describe("e-mail addresses", () => {
 
 describe("chronicle", () => {
   it("reads who came and went", () => {
-    expect(memberEvent("가온님이 나린님, 다솜님과 라온님을 초대했습니다.")).toEqual({ action: "joined", names: ["나린", "다솜", "라온"] });
+    expect(memberEvent("가온님이 나린님, 다솜님과 라온님을 초대했습니다.")).toEqual({
+      action: "joined",
+      names: ["나린", "다솜", "라온"],
+    });
     expect(memberEvent("가온님이 나갔습니다.")).toEqual({ action: "left", names: ["가온"] });
     expect(memberEvent("가온님이 나린님을 내보냈습니다.")).toEqual({ action: "removed", names: ["나린"] });
     expect(memberEvent("Kim invited Lee and Park.")).toEqual({ action: "joined", names: ["Lee", "Park"] });
@@ -159,7 +190,14 @@ describe("chronicle", () => {
 describe("words together", () => {
   it("groups what comes up in the same talk", async () => {
     const lines: Line[] = [];
-    const topics = [["시험", "과제", "교수"], ["축구", "경기", "선수"], ["여행", "비행기", "호텔"], ["영화", "배우", "극장"], ["병원", "의사", "약국"], ["김치", "라면", "만두"]];
+    const topics = [
+      ["시험", "과제", "교수"],
+      ["축구", "경기", "선수"],
+      ["여행", "비행기", "호텔"],
+      ["영화", "배우", "극장"],
+      ["병원", "의사", "약국"],
+      ["김치", "라면", "만두"],
+    ];
     for (let day = 1; day <= 90; day++) {
       topics[day % 6].forEach((w, i) => lines.push([at(day, i), i % 2 === 0 ? "가온" : "나린", `${w} 이야기`]));
     }

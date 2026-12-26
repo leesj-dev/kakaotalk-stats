@@ -86,7 +86,11 @@ export function parseWithFormat(text: string, format: SourceFormat): ParseResult
 export class UnknownFormatError extends Error {
   /** `name` when the reader picked several files and has to know which. */
   constructor(name?: string) {
-    super(name === undefined ? "카카오톡 대화 파일 형식을 인식하지 못했습니다." : `카카오톡 대화 파일이 아닌 것 같습니다: ${name}`);
+    super(
+      name === undefined
+        ? "카카오톡 대화 파일 형식을 인식하지 못했습니다."
+        : `카카오톡 대화 파일이 아닌 것 같습니다: ${name}`,
+    );
     this.name = "UnknownFormatError";
   }
 }

@@ -26,6 +26,7 @@ export function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- scroll to the top when the screen changes
   }, [screen]);
 
   return (

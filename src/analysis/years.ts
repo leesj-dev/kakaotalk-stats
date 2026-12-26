@@ -122,11 +122,7 @@ const MIN_SCORE = 2.5;
 const MIN_RATIO = 1.5;
 
 /** Words each year leaned on more than the other, by share of everything said. */
-export function wordShifts(
-  before: View,
-  after: View,
-  tokenizer: NounReader,
-): { gained: YearWord[]; lost: YearWord[] } {
+export function wordShifts(before: View, after: View, tokenizer: NounReader): { gained: YearWord[]; lost: YearWord[] } {
   const raw = [before, after].map(({ corpus, idx }) => {
     const counts = new Map<string, number>();
     for (const i of idx) {
@@ -161,7 +157,14 @@ export function wordShifts(
     .sort((x, y) => y.z - x.z);
   const strip = ({ word, before, after }: YearWord): YearWord => ({ word, before, after });
   return {
-    gained: scored.filter((w) => w.z > 0).slice(0, WORDS_SHOWN).map(strip),
-    lost: scored.filter((w) => w.z < 0).reverse().slice(0, WORDS_SHOWN).map(strip),
+    gained: scored
+      .filter((w) => w.z > 0)
+      .slice(0, WORDS_SHOWN)
+      .map(strip),
+    lost: scored
+      .filter((w) => w.z < 0)
+      .toReversed()
+      .slice(0, WORDS_SHOWN)
+      .map(strip),
   };
 }

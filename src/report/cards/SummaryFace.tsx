@@ -9,7 +9,12 @@ import { Facts, HourColumns } from "./parts";
 export function SummaryFace({ report, speakers, room, when, tone }: FaceProps) {
   const { overview, time, words, buzz, moments } = report;
   const total = overview.messages;
-  const crazes = buzz === null ? [] : crazesOf(buzz).sort((a, b) => b.total - a.total).map((w) => w.word);
+  const crazes =
+    buzz === null
+      ? []
+      : crazesOf(buzz)
+          .sort((a, b) => b.total - a.total)
+          .map((w) => w.word);
   const top = (words?.top ?? []).slice(0, 5).map((w) => w.word);
   const hot = crazes.slice(0, 4);
   const letters = laughterLetters(report);
@@ -21,13 +26,20 @@ export function SummaryFace({ report, speakers, room, when, tone }: FaceProps) {
       <p className="mt-1 text-[20px]">{when}</p>
 
       <div className="mt-6 rounded-[6px_30px_30px_30px] bg-now-ink px-7 py-6 text-white">
-        <p className="font-extrabold leading-none tracking-[-0.05em] text-now" style={{ fontSize: fit(`${formatCount(total)}개`, 78, INNER - 56) }}>
+        <p
+          className="font-extrabold leading-none tracking-[-0.05em] text-now"
+          style={{ fontSize: fit(`${formatCount(total)}개`, 78, INNER - 56) }}
+        >
           {formatCount(total)}
           <span className="ml-1.5 text-[28px] tracking-normal text-white">개</span>
         </p>
         <div className="mt-5 flex h-7 gap-1">
           {speakers.map((s) => (
-            <span key={s.index} className="rounded-md" style={{ flex: Math.max(report.traits[s.index].messages, total * 0.01), background: s.color }} />
+            <span
+              key={s.index}
+              className="rounded-md"
+              style={{ flex: Math.max(report.traits[s.index].messages, total * 0.01), background: s.color }}
+            />
           ))}
           {rest > 0 && <span className="rounded-md" style={{ flex: rest, background: "var(--c-s-other)" }} />}
         </div>
@@ -52,7 +64,9 @@ export function SummaryFace({ report, speakers, room, when, tone }: FaceProps) {
             ["연속 대화", `${formatCount(time.longestStreak?.days ?? 0)}일`],
             ["ㅋ, ㅎ", `${formatCount(letters)}자`],
             ["답장 중앙값", formatReplyTime(report.replies.overallMedian, report.replies.resolutionMs)],
-            moments.calls.total > 0 ? ["통화", `${formatCount(moments.calls.total)}번`] : ["사진", `${formatCount(report.media.items.photo)}장`],
+            moments.calls.total > 0
+              ? ["통화", `${formatCount(moments.calls.total)}번`]
+              : ["사진", `${formatCount(report.media.items.photo)}장`],
           ]}
         />
       </div>

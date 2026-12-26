@@ -76,7 +76,10 @@ async function isCurrent(roomId: string, corpus: Corpus): Promise<boolean> {
 export async function matchesDisk(corpus: Corpus): Promise<boolean> {
   const basis = basisOf(corpus);
   if (basis === null) return true;
-  return db.revisionOf(corpus.roomId).then((revision) => revision === basis, () => true);
+  return db.revisionOf(corpus.roomId).then(
+    (revision) => revision === basis,
+    () => true,
+  );
 }
 
 async function loadRoom(roomId: string, progress?: ProgressFn): Promise<Corpus> {
@@ -89,7 +92,10 @@ async function loadRoom(roomId: string, progress?: ProgressFn): Promise<Corpus> 
     progress?.({ stage: "대화 다시 읽는 중", done: 0, total: 1 });
     const files = origin.files;
     // A file that can no longer be read leaves the room as it was.
-    const fresh = await db.unpackFiles(files).then((unpacked) => reparse(loaded.corpus, unpacked)).catch(() => null);
+    const fresh = await db
+      .unpackFiles(files)
+      .then((unpacked) => reparse(loaded.corpus, unpacked))
+      .catch(() => null);
     if (fresh !== null) {
       corpus = fresh;
       origin = { parser: PARSER_SCHEMA, files };

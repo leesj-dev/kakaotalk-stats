@@ -102,8 +102,22 @@ export function StackedColumns({
       <svg width="100%" height={height} role="img" aria-label="기간별 막대 그래프" className="block">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD_LEFT} x2={width} y1={yOf(t)} y2={yOf(t)} stroke={t === 0 ? "var(--c-axis)" : "var(--c-grid)"} />
-            <text x={PAD_LEFT - 10} y={yOf(t)} fontSize={13} fill="var(--c-ink-3)" textAnchor="end" dominantBaseline="middle" className="tnum">
+            <line
+              x1={PAD_LEFT}
+              x2={width}
+              y1={yOf(t)}
+              y2={yOf(t)}
+              stroke={t === 0 ? "var(--c-axis)" : "var(--c-grid)"}
+            />
+            <text
+              x={PAD_LEFT - 10}
+              y={yOf(t)}
+              fontSize={13}
+              fill="var(--c-ink-3)"
+              textAnchor="end"
+              dominantBaseline="middle"
+              className="tnum"
+            >
               {mode === "expand" ? `${t * 100}%` : formatCount(t)}
             </text>
           </g>
@@ -114,7 +128,11 @@ export function StackedColumns({
           const segments = drawn.filter((s) => valueOf(p, s) > 0);
           let base = yOf(0);
           return (
-            <g key={period.key} opacity={hover >= 0 && hover !== p ? 0.35 : 1} className="transition-opacity duration-150">
+            <g
+              key={period.key}
+              opacity={hover >= 0 && hover !== p ? 0.35 : 1}
+              className="transition-opacity duration-150"
+            >
               {segments.map((s, i) => {
                 const h = (valueOf(p, s) / top) * plotH;
                 const y = base - h;

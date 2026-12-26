@@ -192,9 +192,7 @@ describe("relationship network", () => {
     const pair = (a: string, b: string) => {
       const ia = corpus.speakers.indexOf(a);
       const ib = corpus.speakers.indexOf(b);
-      return net.pairs.find(
-        (p) => (p.a === ia && p.b === ib) || (p.a === ib && p.b === ia),
-      )!;
+      return net.pairs.find((p) => (p.a === ia && p.b === ib) || (p.a === ib && p.b === ia))!;
     };
 
     const narinDasom = pair("나린", "다솜");
@@ -430,16 +428,15 @@ describe("titles measure what they say", () => {
   function report(lines: Array<[string, string]>) {
     const base = new Date(2024, 2, 4, 9, 0, 0).getTime();
     const messages = lines.map(([speaker, text], i) => ({ ts: base + i * 60_000, speaker, text }));
-    return buildReport(
-      corpusOf(messages, "csv"),
-      { tokenizer: createRuleTokenizer() },
-    );
+    return buildReport(corpusOf(messages, "csv"), { tokenizer: createRuleTokenizer() });
   }
   const trait = (r: ReturnType<typeof report>, name: string) => r.traits[r.speakers.indexOf(name)];
 
   it("does not count crying as laughing, or laughing as abbreviating", () => {
     const r = report([
-      ["가온", "ㅠㅠㅠ"], ["나린", "ㅋㅋㅋ"], ["다솜", "ㅇㅋ"],
+      ["가온", "ㅠㅠㅠ"],
+      ["나린", "ㅋㅋㅋ"],
+      ["다솜", "ㅇㅋ"],
     ]);
     expect(trait(r, "가온").laughRate).toBe(0);
     expect(trait(r, "나린").laughRate).toBe(1);

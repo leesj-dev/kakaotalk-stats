@@ -20,13 +20,7 @@ export function HourHeatmap({ grid }: { grid: Uint32Array }) {
 
   return (
     <div ref={ref} className="relative">
-      <svg
-        width="100%"
-        height={height}
-        role="img"
-        aria-label="요일과 시간대별 대화량"
-        className="block"
-      >
+      <svg width="100%" height={height} role="img" aria-label="요일과 시간대별 대화량" className="block">
         {[0, 6, 12, 18, 23].map((hour) => (
           <text
             key={hour}

@@ -92,13 +92,16 @@ const DRAWN_OUT = /[가-힣][아어오우으이애에]{2}/;
 
 /** `처어어언재` → `천재`. Two drawn-out syllables or more, so that 고온 stays 고온. */
 function shorten(text: string): string {
-  return text.replace(/([가-힣])([아어오우으이애에]{2,})?([아-잏]?)/g, (all, head: string, drawn: string | undefined, tail: string) => {
-    if (drawn === undefined || finalOf(head) !== 0) return all;
-    const vowel = vowelOf(head);
-    if ([...drawn].some((s) => vowelOf(s) !== vowel)) return all;
-    if (tail === "") return head;
-    return vowelOf(tail) === vowel ? syllableAt(syllableIndex(head) + finalOf(tail)) : head + tail;
-  });
+  return text.replace(
+    /([가-힣])([아어오우으이애에]{2,})?([아-잏]?)/g,
+    (all, head: string, drawn: string | undefined, tail: string) => {
+      if (drawn === undefined || finalOf(head) !== 0) return all;
+      const vowel = vowelOf(head);
+      if ([...drawn].some((s) => vowelOf(s) !== vowel)) return all;
+      if (tail === "") return head;
+      return vowelOf(tail) === vowel ? syllableAt(syllableIndex(head) + finalOf(tail)) : head + tail;
+    },
+  );
 }
 
 export function plainEndings(text: string): string {

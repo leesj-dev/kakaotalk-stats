@@ -51,16 +51,17 @@ export function People({ report }: { report: Report }) {
         note={tooQuiet ? `메시지가 ${formatCount(floor)}개 미만인 사람은 제외했습니다.` : undefined}
         views={[
           { id: "chart", label: "카드", render: () => <TitleList report={report} titles={report.titles} /> },
-          { id: "table", label: "표", render: () => (
-            <DataTable head={["칭호", "받은 사람", "기준", "값"]}>
-              {report.titles.map((t) => (
-                <DataRow
-                  key={t.id}
-                  cells={[t.label, report.speakers[t.speaker], t.caption, t.value]}
-                />
-              ))}
-            </DataTable>
-          ) },
+          {
+            id: "table",
+            label: "표",
+            render: () => (
+              <DataTable head={["칭호", "받은 사람", "기준", "값"]}>
+                {report.titles.map((t) => (
+                  <DataRow key={t.id} cells={[t.label, report.speakers[t.speaker], t.caption, t.value]} />
+                ))}
+              </DataTable>
+            ),
+          },
         ]}
       />
     </Section>
@@ -105,7 +106,10 @@ function Versus({ report, speakers, measures }: { report: Report; speakers: Spea
             <div className={["flex min-w-0 items-center gap-2.5", left ? "flex-row-reverse" : ""].join(" ")}>
               {m.noBar !== true && Number.isFinite(v) && (
                 <div
-                  className={["h-5 min-w-1 shrink-0", left ? "rounded-[10px_10px_3px_10px]" : "rounded-[3px_10px_10px_10px]"].join(" ")}
+                  className={[
+                    "h-5 min-w-1 shrink-0",
+                    left ? "rounded-[10px_10px_3px_10px]" : "rounded-[3px_10px_10px_10px]",
+                  ].join(" ")}
                   style={{ width: `calc((100% - 4.5rem) * ${v / max})`, background: color }}
                 />
               )}
@@ -157,7 +161,11 @@ function ProfileCard({ report, speaker }: { report: Report; speaker: SpeakerView
       {p.titles.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-1.5">
           {p.titles.map((t) => (
-            <li key={t.id} title={`${t.caption} ${t.value}`} className="bubble bg-paper px-3 py-1.5 text-sm font-semibold">
+            <li
+              key={t.id}
+              title={`${t.caption} ${t.value}`}
+              className="bubble bg-paper px-3 py-1.5 text-sm font-semibold"
+            >
               {t.label}
             </li>
           ))}

@@ -58,7 +58,9 @@ export function BuzzTimeline({ buzz, onSelect }: { buzz: BuzzReport; onSelect: (
   const [ref, width] = useMeasure<HTMLDivElement>();
   const periods = buzz.periods;
   const now = new Set(buzz.current);
-  const words = crazesOf(buzz).sort((a, b) => b.score - a.score).slice(0, SHOWN);
+  const words = crazesOf(buzz)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, SHOWN);
 
   if (periods === null || (words.length === 0 && buzz.topics.length === 0)) {
     return <Empty>{periods === null ? "6주 이상의 대화가 필요합니다." : "찾은 유행어가 없습니다."}</Empty>;

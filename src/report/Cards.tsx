@@ -30,7 +30,12 @@ const ENTRIES: Entry[] = [
   { name: "메시지", tone: "paper", face: ShareFace, has: (r) => r.overview.speakers >= 2 },
   { name: "시간", tone: "ink", face: ClockFace },
   { name: "기록", tone: "paper", face: RecordsFace },
-  { name: "유행어", tone: "now", face: BuzzFace, has: (r) => r.buzz !== null && r.buzz.periods !== null && r.buzz.current.length + r.buzz.past.length >= 2 },
+  {
+    name: "유행어",
+    tone: "now",
+    face: BuzzFace,
+    has: (r) => r.buzz !== null && r.buzz.periods !== null && r.buzz.current.length + r.buzz.past.length >= 2,
+  },
   { name: "단어", tone: "paper", face: WordsFace, has: (r) => (r.words?.top.length ?? 0) >= 5 },
   { name: "웃음", tone: "ink", face: LaughterFace, has: (r) => r.words?.laughter.some((l) => l.letters > 0) ?? false },
   { name: "케미", tone: "paper", face: ChemistryFace, has: (r) => r.network.total >= 20 },

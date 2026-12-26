@@ -27,7 +27,12 @@ export function Balance({ report }: { report: Report }) {
 
   const months: Buckets = { unit: "month", keys: time.months };
   const lines = [
-    { key: "active", label: "말한 사람", color: "var(--c-mark-strong)", values: rows.map((r) => (Number.isFinite(r.effective) ? r.active : Number.NaN)) },
+    {
+      key: "active",
+      label: "말한 사람",
+      color: "var(--c-mark-strong)",
+      values: rows.map((r) => (Number.isFinite(r.effective) ? r.active : Number.NaN)),
+    },
     { key: "effective", label: "균등 인원", color: "var(--c-ink)", values: rows.map((r) => r.effective) },
   ];
   return (
@@ -57,7 +62,15 @@ export function Balance({ report }: { report: Report }) {
               {rows
                 .filter((r) => Number.isFinite(r.effective))
                 .map((r) => (
-                  <DataRow key={r.month} cells={[formatMonth(r.month), `${r.active}명`, `${r.effective.toFixed(1)}명`, r.leaders.map((s) => report.speakers[s]).join(", ")]} />
+                  <DataRow
+                    key={r.month}
+                    cells={[
+                      formatMonth(r.month),
+                      `${r.active}명`,
+                      `${r.effective.toFixed(1)}명`,
+                      r.leaders.map((s) => report.speakers[s]).join(", "),
+                    ]}
+                  />
                 ))}
             </DataTable>
           ),

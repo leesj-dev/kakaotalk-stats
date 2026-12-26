@@ -41,7 +41,11 @@ export function ScrollArea({
         <Base.Content style={axis === "y" ? { minWidth: 0 } : undefined}>{children}</Base.Content>
       </Base.Viewport>
       {axis === "x" ? (
-        <Base.Scrollbar orientation="horizontal" data-export-hide="true" className="group/bar flex h-3 touch-none select-none items-end">
+        <Base.Scrollbar
+          orientation="horizontal"
+          data-export-hide="true"
+          className="group/bar flex h-3 touch-none select-none items-end"
+        >
           <Base.Thumb className={`h-1.5 group-hover/bar:h-2 ${THUMB}`} />
         </Base.Scrollbar>
       ) : (

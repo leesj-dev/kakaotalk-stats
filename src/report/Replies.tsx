@@ -45,7 +45,12 @@ export function Replies({ report }: { report: Report }) {
     note: MEDIAN_NOTE,
     render: () => (
       <RangeDots
-        data={withData.map((s) => ({ key: String(s.index), label: s.name, color: s.color, ...replies.bySpeaker[s.index] }))}
+        data={withData.map((s) => ({
+          key: String(s.index),
+          label: s.name,
+          color: s.color,
+          ...replies.bySpeaker[s.index],
+        }))}
         capMs={replies.capMs}
         resolutionMs={replies.resolutionMs}
       />
@@ -57,7 +62,11 @@ export function Replies({ report }: { report: Report }) {
     render: () => (
       <BucketBars
         buckets={BUCKET_LABELS}
-        data={withData.map((s) => ({ key: String(s.index), label: s.name, values: replies.bySpeaker[s.index].buckets }))}
+        data={withData.map((s) => ({
+          key: String(s.index),
+          label: s.name,
+          values: replies.bySpeaker[s.index].buckets,
+        }))}
       />
     ),
   };
@@ -66,9 +75,7 @@ export function Replies({ report }: { report: Report }) {
     key: String(s.index),
     label: s.name,
     color: s.color,
-    values: (leadWithMedian ? replies.monthlyBySpeaker : replies.monthlyFastBySpeaker).map(
-      (row) => row[s.index],
-    ),
+    values: (leadWithMedian ? replies.monthlyBySpeaker : replies.monthlyFastBySpeaker).map((row) => row[s.index]),
   }));
 
   return (
@@ -87,7 +94,8 @@ export function Replies({ report }: { report: Report }) {
 
         <p className="text-sm text-ink-3">
           {formatDuration(replies.capMs)} 안에 온 다른 사람의 메시지를 답장으로 셉니다.
-          {coarse && " 이 파일에는 초가 없어 1분보다 짧은 답장은 구분되지 않습니다. macOS에서 csv로 내보내면 초 단위로 분석합니다."}
+          {coarse &&
+            " 이 파일에는 초가 없어 1분보다 짧은 답장은 구분되지 않습니다. macOS에서 csv로 내보내면 초 단위로 분석합니다."}
         </p>
       </div>
 
@@ -99,9 +107,7 @@ export function Replies({ report }: { report: Report }) {
             id: "table",
             label: "표",
             render: () => (
-              <DataTable
-                head={["사람", "중앙값", "빠른 25%", "느린 25%", "느린 10%", "1분 안", "횟수"]}
-              >
+              <DataTable head={["사람", "중앙값", "빠른 25%", "느린 25%", "느린 10%", "1분 안", "횟수"]}>
                 {withData.map((s) => {
                   const d = replies.bySpeaker[s.index];
                   return (
@@ -125,10 +131,7 @@ export function Replies({ report }: { report: Report }) {
         ]}
       />
 
-      <Figure
-        title="답장 시간의 분포"
-        legend={legendOf(withData)}
-      >
+      <Figure title="답장 시간의 분포" legend={legendOf(withData)}>
         <RidgeLine
           capMs={replies.capMs}
           resolutionMs={replies.resolutionMs}
@@ -175,10 +178,7 @@ export function Replies({ report }: { report: Report }) {
                         p.label,
                         ...withData.map((s) =>
                           leadWithMedian
-                            ? formatReplyTime(
-                                replies.monthlyBySpeaker[i][s.index],
-                                replies.resolutionMs,
-                              )
+                            ? formatReplyTime(replies.monthlyBySpeaker[i][s.index], replies.resolutionMs)
                             : formatPercent(replies.monthlyFastBySpeaker[i][s.index]),
                         ),
                       ]}

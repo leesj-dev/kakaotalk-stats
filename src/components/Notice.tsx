@@ -26,11 +26,27 @@ export function Notice() {
   );
 }
 
-function Toast({ role, children, onDismiss }: { role: "alert" | "status"; children: ReactNode; onDismiss: () => void }) {
+function Toast({
+  role,
+  children,
+  onDismiss,
+}: {
+  role: "alert" | "status";
+  children: ReactNode;
+  onDismiss: () => void;
+}) {
   return (
-    <div role={role} className="flex items-start gap-2 rounded-2xl bg-ink py-2 pl-5 pr-2 text-[0.9375rem] leading-relaxed text-paper shadow-lg shadow-black/15">
+    <div
+      role={role}
+      className="flex items-start gap-2 rounded-2xl bg-ink py-2 pl-5 pr-2 text-[0.9375rem] leading-relaxed text-paper shadow-lg shadow-black/15"
+    >
       <p className="flex-1 py-2">{children}</p>
-      <button type="button" onClick={onDismiss} aria-label="닫기" className="grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-paper">
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="닫기"
+        className="grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-paper"
+      >
         <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
           <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" d="m4 4 8 8M12 4l-8 8" />
         </svg>

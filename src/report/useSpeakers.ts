@@ -36,7 +36,10 @@ export function barsOf(speakers: SpeakerView[], values: ArrayLike<number>) {
 }
 
 /** Everyone past the last colour, as one entry; null when nobody is left over. */
-export function othersOf(report: Report, shown: SpeakerView[]): { label: string; color: string; members: number[] } | null {
+export function othersOf(
+  report: Report,
+  shown: SpeakerView[],
+): { label: string; color: string; members: number[] } | null {
   const members = report.order.filter((s) => report.traits[s].messages > 0 && !shown.some((v) => v.index === s));
   return members.length === 0 ? null : { label: `그 외 ${members.length}명`, color: "var(--c-s-other)", members };
 }
@@ -47,7 +50,9 @@ export const REPLIES_ENOUGH = 20;
 /** Among everybody, not only the ones with a colour of their own. */
 export function fastestReplier(report: Report): number | null {
   const share = (s: number) => report.replies.bySpeaker[s].within1min;
-  const able = report.order.filter((s) => report.traits[s]?.messages > 0 && report.replies.bySpeaker[s]?.count >= REPLIES_ENOUGH);
+  const able = report.order.filter(
+    (s) => report.traits[s]?.messages > 0 && report.replies.bySpeaker[s]?.count >= REPLIES_ENOUGH,
+  );
   return able.length === 0 ? null : able.reduce((a, b) => (share(b) > share(a) ? b : a));
 }
 

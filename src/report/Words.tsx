@@ -29,7 +29,10 @@ export function Words({ report }: { report: Report }) {
       { title: "줄어든 말", list: words.falling, when: (m: string) => `~${m}` },
     ] as Array<{ title: string; list: WordShift[]; when: (month: string) => string }>
   )
-    .map((s) => ({ ...s, list: s.list.filter((w) => !crazes.some((c) => c.word.includes(w.word) || c.stem === w.word)) }))
+    .map((s) => ({
+      ...s,
+      list: s.list.filter((w) => !crazes.some((c) => c.word.includes(w.word) || c.stem === w.word)),
+    }))
     .filter((s) => s.list.length > 0);
   const look = (word: string) => {
     setQuery(word);
@@ -83,7 +86,10 @@ export function Words({ report }: { report: Report }) {
                   <SpeakerHeading name={s.name} color={s.color} className="mb-2.5" />
                   <ul className="flex flex-wrap gap-2">
                     {habits.map((h) => (
-                      <li key={h.text} className="bubble flex max-w-full items-baseline gap-2 bg-paper-deep px-3.5 py-2">
+                      <li
+                        key={h.text}
+                        className="bubble flex max-w-full items-baseline gap-2 bg-paper-deep px-3.5 py-2"
+                      >
                         <span className="truncate font-semibold">{h.text}</span>
                         <span className="tnum shrink-0 text-[0.8125rem] text-ink-3">{formatCount(h.count)}번</span>
                       </li>
@@ -100,9 +106,17 @@ export function Words({ report }: { report: Report }) {
         <Figure title="함께 나온 단어">
           <ul className="grid gap-3 sm:grid-cols-2">
             {report.clusters.map((c) => (
-              <li key={c.words.join()} className="flex min-w-0 flex-wrap content-start gap-2 rounded-2xl bg-paper-deep p-4">
+              <li
+                key={c.words.join()}
+                className="flex min-w-0 flex-wrap content-start gap-2 rounded-2xl bg-paper-deep p-4"
+              >
                 {c.words.map((w) => (
-                  <button key={w} type="button" onClick={() => look(w)} className="bubble min-h-11 max-w-full truncate bg-paper px-3.5 font-semibold transition-colors hover:bg-paper-inset">
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => look(w)}
+                    className="bubble min-h-11 max-w-full truncate bg-paper px-3.5 font-semibold transition-colors hover:bg-paper-inset"
+                  >
                     {w}
                   </button>
                 ))}
@@ -152,13 +166,20 @@ export function Words({ report }: { report: Report }) {
         )}
         {laughterColumns.some((c) => c.value > 0) && (
           <Figure title="ㅋ, ㅎ 길이">
-            <ColumnChart data={laughterColumns} format={(v) => `${formatCount(v)}번`} height={170} labelFor={(key) => `${key}자`} />
+            <ColumnChart
+              data={laughterColumns}
+              format={(v) => `${formatCount(v)}번`}
+              height={170}
+              labelFor={(key) => `${key}자`}
+            />
             <ul className="mt-5 space-y-2">
               {speakers.map((s) => (
                 <li key={s.index} className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="truncate">{s.name}</span>
                   <span className="tnum text-ink-3">
-                    모두 {formatCount(words.laughter[s.index].letters)}자, 평균 {words.laughter[s.index].meanLength.toFixed(1)}자, 최장 {formatCount(words.laughter[s.index].longest)}자
+                    모두 {formatCount(words.laughter[s.index].letters)}자, 평균{" "}
+                    {words.laughter[s.index].meanLength.toFixed(1)}자, 최장{" "}
+                    {formatCount(words.laughter[s.index].longest)}자
                   </span>
                 </li>
               ))}

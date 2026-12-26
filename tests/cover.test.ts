@@ -36,7 +36,7 @@ describe("reply distribution", () => {
     const density = new Float64Array(DIST_BINS);
     for (let s = 0; s < 60; s++) spread(density, s * 1000, 1000, 1 / 60);
     const last = density.findLastIndex((v) => v > 0);
-    expect([...density.slice(0, last)].every((v) => v > 0)).toBe(true);
+    expect(density.slice(0, last).every((v) => v > 0)).toBe(true);
     expect(density.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
   });
 });

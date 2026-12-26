@@ -17,17 +17,12 @@ export function Speakers() {
   const confirm = useSession((s) => s.confirmSpeakers);
   const cancel = useSession((s) => s.cancelPending);
 
-  const [excluded, setExcluded] = useState<Set<number>>(
-    () => new Set(pending?.excluded),
-  );
+  const [excluded, setExcluded] = useState<Set<number>>(() => new Set(pending?.excluded));
   // Only txt exports carry a room title. An English one names itself after the
   // date it was saved, so the reader supplies the heading here instead.
   const [name, setName] = useState(() => pending?.roomName ?? "");
 
-  const kept = useMemo(
-    () => pending?.speakers.filter((s) => !excluded.has(s.index)) ?? [],
-    [pending, excluded],
-  );
+  const kept = useMemo(() => pending?.speakers.filter((s) => !excluded.has(s.index)) ?? [], [pending, excluded]);
   const keptMessages = kept.reduce((sum, s) => sum + s.messages, 0);
   // Counted from the excluded speakers themselves, not as a remainder — the
   // remainder would silently fold in system lines nobody chose to exclude.
@@ -57,13 +52,17 @@ export function Speakers() {
       {update !== null && (
         <p role="status" className="tnum mt-3 rounded-2xl bg-paper-deep px-5 py-4 text-[0.9375rem]">
           {update.replaced > 0 && (
-            <span className="block">저장된 메시지 {formatCount(update.replaced)}개를 이 파일에서 다시 읽은 내용으로 바꿉니다.</span>
+            <span className="block">
+              저장된 메시지 {formatCount(update.replaced)}개를 이 파일에서 다시 읽은 내용으로 바꿉니다.
+            </span>
           )}
           {update.added === 0
             ? update.replaced === 0 && "새 메시지가 없습니다. 이미 저장된 대화와 같은 내용입니다."
             : `새 메시지 ${formatCount(update.added)}개를 추가합니다.${newcomers > 0 ? ` 새로운 이름이 ${newcomers}개 있습니다.` : ""}`}
           {update.overlap === 0 && (
-            <span className="mt-1 block text-danger">저장된 대화와 겹치는 메시지가 없습니다. 같은 대화방의 파일인지 확인해 주세요.</span>
+            <span className="mt-1 block text-danger">
+              저장된 대화와 겹치는 메시지가 없습니다. 같은 대화방의 파일인지 확인해 주세요.
+            </span>
           )}
         </p>
       )}
@@ -74,7 +73,12 @@ export function Speakers() {
       <div className="sticky bottom-0 mt-8 flex flex-wrap items-center gap-2.5 bg-paper py-4">
         <button
           type="button"
-          onClick={() => void confirm([...excluded].sort((a, b) => a - b), name)}
+          onClick={() =>
+            void confirm(
+              [...excluded].sort((a, b) => a - b),
+              name,
+            )
+          }
           disabled={kept.length === 0}
           className="btn btn-now min-h-13 px-7 text-[1.0625rem]"
         >
@@ -84,8 +88,7 @@ export function Speakers() {
           취소
         </button>
         <p className="tnum ml-auto text-sm text-ink-3">
-          메시지 {formatCount(keptMessages)}개
-          {excludedMessages > 0 && `, 제외 ${formatCount(excludedMessages)}개`}
+          메시지 {formatCount(keptMessages)}개{excludedMessages > 0 && `, 제외 ${formatCount(excludedMessages)}개`}
         </p>
       </div>
     </div>

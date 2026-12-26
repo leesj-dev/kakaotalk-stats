@@ -32,7 +32,9 @@ export function SpeakerToggleList({
             <label
               className={[
                 "flex cursor-pointer items-center gap-3 transition-colors",
-                dense ? "min-h-11 rounded-xl px-2 hover:bg-paper-deep" : "min-h-14 rounded-2xl bg-paper-deep px-5 hover:bg-paper-inset",
+                dense
+                  ? "min-h-11 rounded-xl px-2 hover:bg-paper-deep"
+                  : "min-h-14 rounded-2xl bg-paper-deep px-5 hover:bg-paper-inset",
                 on ? "" : "opacity-50",
               ].join(" ")}
             >
@@ -40,9 +42,7 @@ export function SpeakerToggleList({
               <span className={`min-w-0 flex-1 truncate ${dense ? "text-sm" : "font-semibold"}`}>
                 {speaker.name}
                 {speaker.looksLikeBot && (
-                  <span className="ml-2 text-[0.8125rem] font-normal text-ink-3">
-                    봇으로 추정
-                  </span>
+                  <span className="ml-2 text-[0.8125rem] font-normal text-ink-3">봇으로 추정</span>
                 )}
               </span>
 
@@ -55,9 +55,7 @@ export function SpeakerToggleList({
                 </span>
               )}
 
-              <span className="shrink-0 text-sm tabular-nums text-ink-3">
-                {formatCount(speaker.messages)}
-              </span>
+              <span className="shrink-0 text-sm tabular-nums text-ink-3">{formatCount(speaker.messages)}</span>
             </label>
           </li>
         );

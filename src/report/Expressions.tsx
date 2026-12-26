@@ -35,7 +35,9 @@ export function Expressions({ report }: { report: Report }) {
             key: e.id,
             label: e.label,
             hint: e.example,
-            values: speakers.map((s) => (x.texts[s.index] === 0 ? Number.NaN : x.counts[e.i * S + s.index] / x.texts[s.index])),
+            values: speakers.map((s) =>
+              x.texts[s.index] === 0 ? Number.NaN : x.counts[e.i * S + s.index] / x.texts[s.index],
+            ),
             format: (v) => formatPercent(v, 1),
           }))}
         />
@@ -45,7 +47,10 @@ export function Expressions({ report }: { report: Report }) {
       id: "total",
       label: "전체",
       render: () => (
-        <RankedBars data={[...used].sort((a, b) => b.total - a.total).map((e) => ({ key: e.id, label: e.label, value: e.total }))} format={(v) => `${formatCount(v)}개`} />
+        <RankedBars
+          data={[...used].sort((a, b) => b.total - a.total).map((e) => ({ key: e.id, label: e.label, value: e.total }))}
+          format={(v) => `${formatCount(v)}개`}
+        />
       ),
     },
   ];
@@ -56,12 +61,27 @@ export function Expressions({ report }: { report: Report }) {
       render: () => (
         <>
           <div className="scroll-x -mx-1 -mt-1 mb-4 p-1">
-            <div className="w-max"><Segmented small label="표현" options={used.map((e) => e.label)} active={used.indexOf(chosen)} onChange={setActive} /></div>
+            <div className="w-max">
+              <Segmented
+                small
+                label="표현"
+                options={used.map((e) => e.label)}
+                active={used.indexOf(chosen)}
+                onChange={setActive}
+              />
+            </div>
           </div>
           <TrendLines
             periods={periods}
             ticksFor={(room) => monthTicks({ unit: "month", keys: x.months }, room)}
-            series={[{ key: chosen.id, label: chosen.label, color: "var(--c-ink)", values: x.months.map((_, m) => share(m, chosen.i)) }]}
+            series={[
+              {
+                key: chosen.id,
+                label: chosen.label,
+                color: "var(--c-ink)",
+                values: x.months.map((_, m) => share(m, chosen.i)),
+              },
+            ]}
             format={(v) => formatPercent(v, 1)}
           />
         </>
@@ -74,7 +94,15 @@ export function Expressions({ report }: { report: Report }) {
     render: () => (
       <DataTable head={["표현", "예", "전체", ...speakers.map((s) => s.name)]}>
         {used.map((e) => (
-          <DataRow key={e.id} cells={[e.label, e.example, formatCount(e.total), ...speakers.map((s) => formatCount(x.counts[e.i * S + s.index]))]} />
+          <DataRow
+            key={e.id}
+            cells={[
+              e.label,
+              e.example,
+              formatCount(e.total),
+              ...speakers.map((s) => formatCount(x.counts[e.i * S + s.index])),
+            ]}
+          />
         ))}
       </DataTable>
     ),

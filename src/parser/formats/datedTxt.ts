@@ -38,11 +38,7 @@ const isDaySeparator = (line: string) => DAY_SEPARATOR.test(line) || BARE_DAY.te
  * A line that matches the anchor opens a new message; anything else belongs to
  * the message above it.
  */
-export function parseDatedTxt(
-  text: string,
-  anchor: RegExp,
-  format: SourceFormat,
-): ParseResult {
+export function parseDatedTxt(text: string, anchor: RegExp, format: SourceFormat): ParseResult {
   const lines = splitLines(text);
   const pasted = pastedLines(text, lines, anchor, { timeOf, bodyOf: (m) => splitAuthor(m[8])?.text ?? "" });
   const messages: RawMessage[] = [];
@@ -98,7 +94,8 @@ export function parseDatedTxt(
     // One right after this belongs to the new day, unless it opens a part-file:
     // the day may be well under way there, so `dateLeading` dates it.
     const day = DAY_SEPARATOR.exec(line) ?? BARE_DAY.exec(line);
-    if (day !== null && (messages.length > 0 || openParts !== null)) lastTs = Math.max(lastTs, localTs(+day[1], +day[2], +day[3], 0, 0));
+    if (day !== null && (messages.length > 0 || openParts !== null))
+      lastTs = Math.max(lastTs, localTs(+day[1], +day[2], +day[3], 0, 0));
 
     if (SAVED_AT.test(line)) {
       // A header line here means the user concatenated part-files by hand. Close

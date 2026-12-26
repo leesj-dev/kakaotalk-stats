@@ -202,9 +202,7 @@ export function analyzeWords(
     mode: tokenizer.mode,
     vocabulary,
     top: topOf(overallFolded.counts, TOP_N).map((w) => ({ ...w, word: label(w.word) })),
-    topBySpeaker: foldedBySpeaker.map((m) =>
-      topOf(m, TOP_N).map((w) => ({ ...w, word: label(w.word) })),
-    ),
+    topBySpeaker: foldedBySpeaker.map((m) => topOf(m, TOP_N).map((w) => ({ ...w, word: label(w.word) }))),
     distinctive,
     rising,
     falling,

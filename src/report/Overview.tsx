@@ -35,10 +35,25 @@ export function Overview({
   const tiles = [
     { label: "메시지", value: `${formatCount(overview.messages)}개` },
     { label: "글자 수", value: `${formatCount(overview.characters)}자` },
-    { label: "대화한 날", value: `${formatCount(overview.activeDays)}일`, note: overview.spanDays === 0 ? undefined : `${formatCount(overview.spanDays)}일의 ${Math.floor((overview.activeDays / overview.spanDays) * 100)}%` },
+    {
+      label: "대화한 날",
+      value: `${formatCount(overview.activeDays)}일`,
+      note:
+        overview.spanDays === 0
+          ? undefined
+          : `${formatCount(overview.spanDays)}일의 ${Math.floor((overview.activeDays / overview.spanDays) * 100)}%`,
+    },
     { label: "대화한 날 평균", value: `${formatCount(Math.round(overview.perActiveDay))}개` },
-    { label: "나눈 대화", value: `${formatCount(overview.sessions)}번`, note: `한 번에 평균 ${formatCount(Math.round(overview.meanSessionLength))}개` },
-    { label: "답장 중앙값", value: formatReplyTime(report.replies.overallMedian, report.replies.resolutionMs), note: `1분 안에 ${formatPercent(report.replies.overallWithin1min)}` },
+    {
+      label: "나눈 대화",
+      value: `${formatCount(overview.sessions)}번`,
+      note: `한 번에 평균 ${formatCount(Math.round(overview.meanSessionLength))}개`,
+    },
+    {
+      label: "답장 중앙값",
+      value: formatReplyTime(report.replies.overallMedian, report.replies.resolutionMs),
+      note: `1분 안에 ${formatPercent(report.replies.overallWithin1min)}`,
+    },
     { label: "ㅋ, ㅎ", value: `${formatCount(letters)}자` },
     { label: "사진, 동영상", value: `${formatCount(pictures)}개` },
     { label: "이모티콘", value: `${formatCount(media.total.emoticon)}개` },
@@ -84,7 +99,17 @@ export function Overview({
                 <DataTable head={["이름", "메시지", "비율", "평균 길이"]}>
                   {speakers.map((s) => {
                     const t = report.traits[s.index];
-                    return <DataRow key={s.index} cells={[s.name, formatCount(t.messages), formatPercent(t.share, 1), `${t.meanLength.toFixed(1)}자`]} />;
+                    return (
+                      <DataRow
+                        key={s.index}
+                        cells={[
+                          s.name,
+                          formatCount(t.messages),
+                          formatPercent(t.share, 1),
+                          `${t.meanLength.toFixed(1)}자`,
+                        ]}
+                      />
+                    );
                   })}
                 </DataTable>
               ),
@@ -105,7 +130,11 @@ export function Overview({
         </Figure>
         <Figure title="시간대별 메시지" aside={overview.messages > 0 && `최다 ${peakHour}시`}>
           <ColumnChart
-            data={Array.from(time.byHour, (value, h) => ({ key: String(h), label: h % 6 === 0 ? `${h}시` : "", value }))}
+            data={Array.from(time.byHour, (value, h) => ({
+              key: String(h),
+              label: h % 6 === 0 ? `${h}시` : "",
+              value,
+            }))}
             format={(v) => `${formatCount(v)}개`}
             labelFor={(key) => `${key}시`}
             highlightKey={String(peakHour)}

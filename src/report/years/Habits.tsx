@@ -27,7 +27,9 @@ export function Habits({ data, people }: { data: YearsReport; people: number[] }
         return { m, a, b, size: Math.abs(Math.log((b + least) / (a + least))) };
       })
         // Large enough to notice, and still different once rounded for print.
-        .filter(({ m, a, b, size }) => Number.isFinite(size) && size >= 0.15 && m.format(a, before) !== m.format(b, after))
+        .filter(
+          ({ m, a, b, size }) => Number.isFinite(size) && size >= 0.15 && m.format(a, before) !== m.format(b, after),
+        )
         .filter(({ m, a, b }) => !isShare(m) || Math.max(a, b) >= 0.02)
         .sort((x, y) => y.size - x.size)
         .slice(0, HABITS_SHOWN),
@@ -50,7 +52,9 @@ export function Habits({ data, people }: { data: YearsReport; people: number[] }
                   <dt className="min-w-0 truncate text-ink-2">{m.label}</dt>
                   <dd className="tnum shrink-0 whitespace-nowrap">
                     <span className="text-ink-3">{m.format(a, before)}</span>
-                    <span aria-hidden="true" className="mx-2 text-ink-3">→</span>
+                    <span aria-hidden="true" className="mx-2 text-ink-3">
+                      →
+                    </span>
                     <strong>{m.format(b, after)}</strong>
                   </dd>
                 </div>

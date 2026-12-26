@@ -1,7 +1,17 @@
 import type { AxisTick } from "./scale";
 
 /** Month and year names under a time chart, kept inside the plot. */
-export function TimeAxis({ ticks, xOf, y, right }: { ticks: AxisTick[]; xOf: (at: number) => number; y: number; right: number }) {
+export function TimeAxis({
+  ticks,
+  xOf,
+  y,
+  right,
+}: {
+  ticks: AxisTick[];
+  xOf: (at: number) => number;
+  y: number;
+  right: number;
+}) {
   return (
     <>
       {ticks.map((t) => {

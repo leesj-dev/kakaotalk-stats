@@ -66,7 +66,9 @@ export function Comparison({ data }: { data: YearsReport }) {
     { key: "after", label: names[1], color: AFTER, values: b },
   ];
 
-  const people = after.order.filter((s) => before.traits[s].messages + after.traits[s].messages > 0).slice(0, PEOPLE_SHOWN);
+  const people = after.order
+    .filter((s) => before.traits[s].messages + after.traits[s].messages > 0)
+    .slice(0, PEOPLE_SHOWN);
   const perPerson = (get: (t: SpeakerTraits) => number) =>
     people.map((s) => ({
       key: String(s),
@@ -89,7 +91,14 @@ export function Comparison({ data }: { data: YearsReport }) {
       <TileRow>
         {tiles.map((t) => {
           const [a, b] = [t.get(before), t.get(after)];
-          return <StatTile key={t.label} label={t.label} value={t.format(b)} note={`${names[0]} ${t.format(a)}, ${changeOf(a, b)}`} />;
+          return (
+            <StatTile
+              key={t.label}
+              label={t.label}
+              value={t.format(b)}
+              note={`${names[0]} ${t.format(a)}, ${changeOf(a, b)}`}
+            />
+          );
         })}
       </TileRow>
 
@@ -152,7 +161,12 @@ export function Comparison({ data }: { data: YearsReport }) {
               <DataTable head={["이름", names[0], names[1], "변화"]}>
                 {people.map((s) => {
                   const [a, b] = [before.traits[s].messages, after.traits[s].messages];
-                  return <DataRow key={s} cells={[after.speakers[s], `${formatCount(a)}개`, `${formatCount(b)}개`, changeOf(a, b)]} />;
+                  return (
+                    <DataRow
+                      key={s}
+                      cells={[after.speakers[s], `${formatCount(a)}개`, `${formatCount(b)}개`, changeOf(a, b)]}
+                    />
+                  );
                 })}
               </DataTable>
             ),
@@ -174,14 +188,28 @@ export function Comparison({ data }: { data: YearsReport }) {
           title="감정 표현"
           note="메시지 가운데 해당 표현이 들어간 비율입니다."
           views={[
-            { id: "bars", label: "그래프", render: () => <PairedBars split names={names} data={shared} format={(v) => formatPercent(v, 1)} change={pointsOf} /> },
+            {
+              id: "bars",
+              label: "그래프",
+              render: () => (
+                <PairedBars split names={names} data={shared} format={(v) => formatPercent(v, 1)} change={pointsOf} />
+              ),
+            },
             {
               id: "table",
               label: "표",
               render: () => (
                 <DataTable head={["표현", names[0], names[1], "변화"]}>
                   {shared.map((e) => (
-                    <DataRow key={e.key} cells={[e.label, formatPercent(e.before, 1), formatPercent(e.after, 1), pointsOf(e.before, e.after)]} />
+                    <DataRow
+                      key={e.key}
+                      cells={[
+                        e.label,
+                        formatPercent(e.before, 1),
+                        formatPercent(e.after, 1),
+                        pointsOf(e.before, e.after),
+                      ]}
+                    />
                   ))}
                 </DataTable>
               ),
@@ -194,7 +222,9 @@ export function Comparison({ data }: { data: YearsReport }) {
         <DataTable head={["", ...names]}>
           {recordRows(group).map(([label, get]) => {
             const cells = [get(before), get(after)];
-            return cells.every((c) => c === null) ? null : <DataRow key={label} cells={[label, ...cells.map((c) => c ?? "없음")]} />;
+            return cells.every((c) => c === null) ? null : (
+              <DataRow key={label} cells={[label, ...cells.map((c) => c ?? "없음")]} />
+            );
           })}
         </DataTable>
       </Figure>
@@ -244,11 +274,22 @@ function Words({ title, words }: { title: string; words: YearWord[] }) {
 
 /** Null where a year has nothing to say, which the table prints as 없음. */
 const recordRows = (group: boolean): Array<[string, (r: Report) => string | null]> => [
-  ["가장 많이 말한 날", ({ time }) => (time.peakDay === null ? null : `${formatMonthDay(time.peakDay.day)}, ${formatCount(time.peakDay.count)}개`)],
-  ["연속으로 대화한 날", ({ time }) => (time.longestStreak === null ? null : `${formatCount(time.longestStreak.days)}일`)],
+  [
+    "가장 많이 말한 날",
+    ({ time }) =>
+      time.peakDay === null ? null : `${formatMonthDay(time.peakDay.day)}, ${formatCount(time.peakDay.count)}개`,
+  ],
+  [
+    "연속으로 대화한 날",
+    ({ time }) => (time.longestStreak === null ? null : `${formatCount(time.longestStreak.days)}일`),
+  ],
   ["가장 긴 침묵", ({ time }) => (time.longestSilence === null ? null : `${formatCount(time.longestSilence.days)}일`)],
   ["가장 많이 말한 시간", ({ time }) => formatHour(time.busiestHour)],
-  ["답장 중앙값", ({ replies }) => (Number.isFinite(replies.overallMedian) ? formatReplyTime(replies.overallMedian, replies.resolutionMs) : null)],
+  [
+    "답장 중앙값",
+    ({ replies }) =>
+      Number.isFinite(replies.overallMedian) ? formatReplyTime(replies.overallMedian, replies.resolutionMs) : null,
+  ],
   [
     "가장 자주 답한 사이",
     (r) => {
@@ -256,7 +297,29 @@ const recordRows = (group: boolean): Array<[string, (r: Report) => string | null
       return !group || best === undefined || best.mutual === 0 ? null : `${r.speakers[best.a]}, ${r.speakers[best.b]}`;
     },
   ],
-  ["자주 쓴 단어", (r) => r.words?.top.slice(0, 3).map((w) => w.word).join(", ") || null],
-  ["유행어", ({ buzz }) => (buzz === null ? [] : crazesOf(buzz)).sort((x, y) => y.score - x.score).slice(0, 3).map((w) => w.word).join(", ") || null],
-  ["화제", ({ buzz }) => buzz?.topics.slice(0, 3).map((w) => w.word).join(", ") || null],
+  [
+    "자주 쓴 단어",
+    (r) =>
+      r.words?.top
+        .slice(0, 3)
+        .map((w) => w.word)
+        .join(", ") || null,
+  ],
+  [
+    "유행어",
+    ({ buzz }) =>
+      (buzz === null ? [] : crazesOf(buzz))
+        .sort((x, y) => y.score - x.score)
+        .slice(0, 3)
+        .map((w) => w.word)
+        .join(", ") || null,
+  ],
+  [
+    "화제",
+    ({ buzz }) =>
+      buzz?.topics
+        .slice(0, 3)
+        .map((w) => w.word)
+        .join(", ") || null,
+  ],
 ];

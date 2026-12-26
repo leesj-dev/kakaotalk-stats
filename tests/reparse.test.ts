@@ -13,7 +13,7 @@ import {
 } from "../src/parser";
 import { ANDROID, CSV } from "./fixtures";
 
-const bufferOf = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
+const bufferOf = (text: string) => new TextEncoder().encode(text).buffer;
 const opts = { roomId: "r", roomName: "내가 지은 이름" };
 const at = (day: number, minute: number) => new Date(2024, 2, day, 9, minute).getTime();
 const result = (messages: RawMessage[], format: ParseResult["format"] = "android"): ParseResult => ({
@@ -22,7 +22,11 @@ const result = (messages: RawMessage[], format: ParseResult["format"] = "android
   messages,
   skippedLines: 0,
 });
-const say = (day: number, minute: number, text: string, speaker = "가온"): RawMessage => ({ ts: at(day, minute), speaker, text });
+const say = (day: number, minute: number, text: string, speaker = "가온"): RawMessage => ({
+  ts: at(day, minute),
+  speaker,
+  text,
+});
 
 describe("reading a saved room again", () => {
   /** What an older parser might have made of the file: a wrong name, a lost line, another order of people. */
@@ -35,7 +39,11 @@ describe("reading a saved room again", () => {
     expect(fresh.roomName).toBe("내가 지은 이름");
     expect(fresh.speakers.slice(0, 2)).toEqual(["나린", "가온 :"]);
     // The misread name keeps its index but is not one of the people.
-    expect(buildRoster(fresh).order.map((s) => fresh.speakers[s]).sort()).toEqual(["가온", "나린", "다솜"]);
+    expect(
+      buildRoster(fresh)
+        .order.map((s) => fresh.speakers[s])
+        .sort(),
+    ).toEqual(["가온", "나린", "다솜"]);
   });
 
   it("counts messages in two overlapping files once", () => {
@@ -50,12 +58,28 @@ describe("reading a saved room again", () => {
 });
 
 describe("files given again for a room an older parser read", () => {
-  const before = buildCorpus([result([say(1, 0, "예전 말"), say(4, 0, "하나"), say(4, 1, "둘"), say(4, 2, "셋\n나린님이 나갔습니다.")])], opts);
-  const again = result([say(4, 0, "하나"), say(4, 1, "둘"), say(4, 2, "셋"), { ts: at(4, 2), speaker: null, text: "나린님이 나갔습니다." }, say(5, 0, "넷")]);
+  const before = buildCorpus(
+    [result([say(1, 0, "예전 말"), say(4, 0, "하나"), say(4, 1, "둘"), say(4, 2, "셋\n나린님이 나갔습니다.")])],
+    opts,
+  );
+  const again = result([
+    say(4, 0, "하나"),
+    say(4, 1, "둘"),
+    say(4, 2, "셋"),
+    { ts: at(4, 2), speaker: null, text: "나린님이 나갔습니다." },
+    say(5, 0, "넷"),
+  ]);
 
   it("replaces their days without keeping both readings, and keeps the days before", () => {
     const { corpus, replaced, complete } = replaceCorpus(before, [again])!;
-    expect(messagesOf(corpus).map((m) => m.text)).toEqual(["예전 말", "하나", "둘", "셋", "나린님이 나갔습니다.", "넷"]);
+    expect(messagesOf(corpus).map((m) => m.text)).toEqual([
+      "예전 말",
+      "하나",
+      "둘",
+      "셋",
+      "나린님이 나갔습니다.",
+      "넷",
+    ]);
     expect(replaced).toBe(3);
     expect(complete).toBe(false);
     // What a plain merge would have done.
@@ -69,7 +93,11 @@ describe("files given again for a room an older parser read", () => {
 });
 
 describe("files merged into a room", () => {
-  const second = (s: number, text: string, speaker = "가온"): RawMessage => ({ ts: at(4, 0) + s * 1000, speaker, text });
+  const second = (s: number, text: string, speaker = "가온"): RawMessage => ({
+    ts: at(4, 0) + s * 1000,
+    speaker,
+    text,
+  });
   const texts = (corpus: Parameters<typeof messagesOf>[0]) => messagesOf(corpus).map((m) => m.text);
 
   it("keep two messages of one minute that only the CSVs tell apart", () => {

@@ -38,9 +38,7 @@ let segmenterCache: Intl.Segmenter | null | undefined;
 function getSegmenter(): Intl.Segmenter | null {
   if (segmenterCache === undefined) {
     segmenterCache =
-      typeof Intl !== "undefined" && "Segmenter" in Intl
-        ? new Intl.Segmenter("ko", { granularity: "grapheme" })
-        : null;
+      typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("ko", { granularity: "grapheme" }) : null;
   }
   return segmenterCache;
 }

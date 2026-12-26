@@ -51,13 +51,16 @@ export function nounIndexOf(corpus: Corpus, mode: TokenizerMode, findWords: () =
   } else if (index.excluded !== excluded) {
     const words = findWords();
     const [had, has] = [new Set(index.words), new Set(words)];
-    const changed = [...words.filter((w) => !had.has(w)), ...index.words.filter((w) => !has.has(w))].map(closeUp).filter((w) => w !== "");
+    const changed = [...words.filter((w) => !had.has(w)), ...index.words.filter((w) => !has.has(w))]
+      .map(closeUp)
+      .filter((w) => w !== "");
     if (changed.length > 0) {
       const touched = new RegExp(changed.map(inflected).join("|"));
       for (let i = 0; i < corpus.n; i++) {
         if (index.lists[i] === undefined) continue;
         const text = messageText(corpus, i);
-        if (touched.test(closeUp(text)) || touched.test(closeUp(plainEndings(normalizeForTokens(text))))) index.lists[i] = undefined;
+        if (touched.test(closeUp(text)) || touched.test(closeUp(plainEndings(normalizeForTokens(text)))))
+          index.lists[i] = undefined;
       }
     }
     index.words = words;
@@ -124,7 +127,14 @@ export function packNouns(corpus: Corpus): PackedNouns | null {
     }
     offsets[i + 1] = ids.length;
   }
-  return { words: index.words, excluded: index.excluded, vocabulary: [...idOf.keys()], known, offsets, ids: Uint32Array.from(ids) };
+  return {
+    words: index.words,
+    excluded: index.excluded,
+    vocabulary: [...idOf.keys()],
+    known,
+    offsets,
+    ids: Uint32Array.from(ids),
+  };
 }
 
 export function restoreNouns(corpus: Corpus, packed: PackedNouns): void {

@@ -123,7 +123,7 @@ let dbPromise: Promise<IDBPDatabase<Schema>> | null = null;
 function db(): Promise<IDBPDatabase<Schema>> {
   dbPromise ??= openDB<Schema>(DB_NAME, DB_VERSION, {
     upgrade(database) {
-      for (const name of [...database.objectStoreNames]) database.deleteObjectStore(name);
+      for (const name of database.objectStoreNames) database.deleteObjectStore(name);
       for (const name of STORES) database.createObjectStore(name, { keyPath: "roomId" });
     },
     // A newer build in another tab wants to upgrade; the next call opens again.
@@ -153,7 +153,9 @@ function gunzip(bytes: Uint8Array): Response {
 }
 
 /** Null where nothing can be compressed: a room is not worth storing at twice its size. */
-export async function packFiles(files: Array<{ buffer: ArrayBuffer; format?: SourceFormat }>): Promise<PackedFile[] | null> {
+export async function packFiles(
+  files: Array<{ buffer: ArrayBuffer; format?: SourceFormat }>,
+): Promise<PackedFile[] | null> {
   if (!hasCompression) return null;
   return Promise.all(files.map(async ({ buffer, format }) => ({ gz: await gzip(new Uint8Array(buffer)), format })));
 }
@@ -255,7 +257,12 @@ export async function saveRoom(
 }
 
 /** Another selection of people, and the analysis of them. The messages stay as they are. */
-export async function saveSelection(roomId: string, excluded: number[], report: Report | null, basis: Revision): Promise<void> {
+export async function saveSelection(
+  roomId: string,
+  excluded: number[],
+  report: Report | null,
+  basis: Revision,
+): Promise<void> {
   const tx = (await db()).transaction(["rooms", "reports"], "readwrite");
   const meta = await tx.objectStore("rooms").get(roomId);
   if (meta === undefined || meta.revision !== basis) throw new RoomChangedError();
@@ -277,7 +284,10 @@ export async function revisionOf(roomId: string): Promise<Revision> {
 export async function saveNouns(corpus: Corpus, basis: Revision): Promise<void> {
   const nouns = storedNouns(corpus);
   const tx = (await db()).transaction(["rooms", "corpora"], "readwrite");
-  const [meta, stored] = await Promise.all([tx.objectStore("rooms").get(corpus.roomId), tx.objectStore("corpora").get(corpus.roomId)]);
+  const [meta, stored] = await Promise.all([
+    tx.objectStore("rooms").get(corpus.roomId),
+    tx.objectStore("corpora").get(corpus.roomId),
+  ]);
   // They are kept by message index, so they belong to these messages only.
   if (stored !== undefined && meta?.revision === basis) await tx.objectStore("corpora").put({ ...stored, nouns });
   await tx.done;
@@ -293,13 +303,20 @@ interface LoadedRoom {
 export async function loadCorpus(roomId: string): Promise<LoadedRoom | null> {
   // One transaction, so that both are of the same writing.
   const tx = (await db()).transaction(["rooms", "corpora"]);
-  const [stored, meta] = await Promise.all([tx.objectStore("corpora").get(roomId), tx.objectStore("rooms").get(roomId)]);
+  const [stored, meta] = await Promise.all([
+    tx.objectStore("corpora").get(roomId),
+    tx.objectStore("rooms").get(roomId),
+  ]);
   if (stored === undefined || meta === undefined) return null;
 
   const text = stored.textGz !== null ? await gunzip(stored.textGz).text() : (stored.textRaw ?? "");
 
   const kind = Uint8Array.from(stored.speaker, (speaker, i) =>
-    classify(text.slice(stored.textOff[i], stored.textOff[i + 1]), speaker === NO_SPEAKER ? null : stored.speakers[speaker]));
+    classify(
+      text.slice(stored.textOff[i], stored.textOff[i + 1]),
+      speaker === NO_SPEAKER ? null : stored.speakers[speaker],
+    ),
+  );
 
   const corpus: Corpus = {
     roomId: stored.roomId,
@@ -315,7 +332,12 @@ export async function loadCorpus(roomId: string): Promise<LoadedRoom | null> {
     skippedLines: stored.skippedLines,
   };
   if (stored.nouns?.schema === NOUNS_SCHEMA) restoreNouns(corpus, stored.nouns.packed);
-  return { corpus, origin: { parser: stored.parser, files: stored.files }, excluded: meta.excluded, revision: meta.revision };
+  return {
+    corpus,
+    origin: { parser: stored.parser, files: stored.files },
+    excluded: meta.excluded,
+    revision: meta.revision,
+  };
 }
 
 /**
@@ -349,7 +371,12 @@ export async function loadReport(roomId: string, excluded: number[]): Promise<Re
 }
 
 /** Kept only beside a report of the same people, which a deleted room no longer has. */
-export async function saveYears(roomId: string, excluded: number[], years: YearsReport, basis: Revision): Promise<void> {
+export async function saveYears(
+  roomId: string,
+  excluded: number[],
+  years: YearsReport,
+  basis: Revision,
+): Promise<void> {
   const tx = (await db()).transaction(["rooms", "reports"], "readwrite");
   const reports = tx.objectStore("reports");
   const [meta, stored] = await Promise.all([tx.objectStore("rooms").get(roomId), reports.get(roomId)]);

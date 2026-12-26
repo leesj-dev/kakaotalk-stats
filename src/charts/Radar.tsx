@@ -37,13 +37,7 @@ export function Radar({ axes, series }: { axes: RadarAxis[]; series: RadarSeries
 
   return (
     <div ref={ref} className="flex justify-center">
-      <svg
-        width={size}
-        height={size}
-        role="img"
-        aria-label="채팅방 비교"
-        className="block overflow-visible"
-      >
+      <svg width={size} height={size} role="img" aria-label="채팅방 비교" className="block overflow-visible">
         {[0.25, 0.5, 0.75, 1].map((ring) => (
           <polygon
             key={ring}
@@ -56,9 +50,7 @@ export function Radar({ axes, series }: { axes: RadarAxis[]; series: RadarSeries
 
         {axes.map((_, i) => {
           const [x, y] = point(i, 1);
-          return (
-            <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--c-grid)" strokeWidth={1} />
-          );
+          return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--c-grid)" strokeWidth={1} />;
         })}
 
         {series.map((s) => (

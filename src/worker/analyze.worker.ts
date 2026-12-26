@@ -108,11 +108,19 @@ const api = {
       const extended = reread ?? extendCorpus(base, results);
       corpus = extended.corpus;
       roomName = base.roomName;
-      update = { added: extended.added, overlap: extended.overlap, knownSpeakers: base.speakers.length, replaced: reread?.replaced ?? 0 };
+      update = {
+        added: extended.added,
+        overlap: extended.overlap,
+        knownSpeakers: base.speakers.length,
+        replaced: reread?.replaced ?? 0,
+      };
       if (reread !== null) {
         if (!reread.complete) origin = { ...origin, files: null };
       } else if (from.parser < PARSER_SCHEMA || !supersedes(base, results, extended.overlap)) {
-        origin = { parser: from.parser, files: from.files === null || packed === null ? null : [...from.files, ...packed] };
+        origin = {
+          parser: from.parser,
+          files: from.files === null || packed === null ? null : [...from.files, ...packed],
+        };
       }
     }
     hold(input.roomId, corpus, origin, basis);
@@ -144,7 +152,8 @@ const api = {
     return inTurn(async () => {
       const corpus = await ensureCorpus(roomId, progress);
       // Asked again when saving, but by then the whole analysis has been waited for.
-      if (corpus.roomId !== roomId && !ahead.has(corpus.roomId) && !(await matchesDisk(corpus))) throw new db.RoomChangedError();
+      if (corpus.roomId !== roomId && !ahead.has(corpus.roomId) && !(await matchesDisk(corpus)))
+        throw new db.RoomChangedError();
       // The English export names itself after the date it was saved, so the
       // reader gets to supply a title before anything is written down.
       if (roomName !== null && roomName.trim() !== "") corpus.roomName = roomName.trim();
@@ -159,7 +168,14 @@ const api = {
 
       try {
         progress?.({ stage: "브라우저에 저장하는 중", done: 1, total: 1 });
-        const meta = await db.saveRoom(corpus, originOf(corpus), excluded, worthKeeping(report), basisOf(corpus), wanted);
+        const meta = await db.saveRoom(
+          corpus,
+          originOf(corpus),
+          excluded,
+          worthKeeping(report),
+          basisOf(corpus),
+          wanted,
+        );
         if (meta === null || !wanted()) throw new RoomGoneError();
         written(corpus, meta);
         settle();
@@ -187,11 +203,7 @@ const api = {
    * Reopen a saved room. Serves the cached analysis when there is one — the
    * corpus is only decompressed if the reader later narrows the range.
    */
-  async openRoom(
-    roomId: string,
-    excluded: number[],
-    progress?: ProgressFn,
-  ): Promise<Report> {
+  async openRoom(roomId: string, excluded: number[], progress?: ProgressFn): Promise<Report> {
     const cached = ahead.has(roomId) ? null : await db.loadReport(roomId, excluded).catch(() => null);
     if (cached !== null) return cached;
 
@@ -207,12 +219,7 @@ const api = {
   },
 
   /** Re-run over a narrower date range. Never cached — the reader is steering. */
-  setRange(
-    roomId: string,
-    excluded: number[],
-    range: Range | null,
-    progress?: ProgressFn,
-  ): Promise<Report> {
+  setRange(roomId: string, excluded: number[], range: Range | null, progress?: ProgressFn): Promise<Report> {
     return inTurn(async () => {
       return analyze(await ensureCorpus(roomId, progress), excluded, range ?? undefined, progress);
     });
@@ -248,8 +255,7 @@ const api = {
 
     const read = await inTurn(() => ensureCorpus(roomId));
     const windows = yearWindows(fullRange(read), before, after, whole);
-    const reportOf = (range: Range) =>
-      inTurn(async () => analyze(await ensureCorpus(roomId), excluded, range));
+    const reportOf = (range: Range) => inTurn(async () => analyze(await ensureCorpus(roomId), excluded, range));
     const reports = [await reportOf(windows.before), await reportOf(windows.after)];
     const words = await inTurn(async () => {
       const corpus = await ensureCorpus(roomId);
@@ -266,7 +272,13 @@ const api = {
     const latest = latestYears(reports[0].fullRange);
     // Files may have been added to the room between two of the turns above.
     const current = rooms.get(roomId) === read && !ahead.has(roomId);
-    if (current && !whole && latest?.[0] === before && latest[1] === after && reports.every((r) => worthKeeping(r) !== null)) {
+    if (
+      current &&
+      !whole &&
+      latest?.[0] === before &&
+      latest[1] === after &&
+      reports.every((r) => worthKeeping(r) !== null)
+    ) {
       await db.saveYears(roomId, excluded, data, basisOf(read)).catch(() => undefined);
     }
     return data;

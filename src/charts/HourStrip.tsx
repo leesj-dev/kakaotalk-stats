@@ -8,7 +8,13 @@ export function HourStrip({ hours, color }: { hours: ArrayLike<number>; color: s
       <div className="flex items-end gap-0.5" style={{ height: 44 }} role="img" aria-label="시간대별 메시지">
         {Array.from(hours, (v, h) => (
           <div key={h} title={`${h}시 ${formatCount(v)}개`} className="flex h-full flex-1 items-end">
-            <div className="w-full rounded-t-[3px]" style={{ height: `${Math.max(v > 0 ? 5 : 2, (v / max) * 100)}%`, background: v > 0 ? color : "var(--c-axis)" }} />
+            <div
+              className="w-full rounded-t-[3px]"
+              style={{
+                height: `${Math.max(v > 0 ? 5 : 2, (v / max) * 100)}%`,
+                background: v > 0 ? color : "var(--c-axis)",
+              }}
+            />
           </div>
         ))}
       </div>

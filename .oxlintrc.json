@@ -1,8 +1,32 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "import", "vitest"],
+  "options": { "typeAware": true, "denyWarnings": true },
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+    "react/only-export-components": ["error", { "allowConstantExport": true }],
+    "react/react-in-jsx-scope": "off",
+    // Cards and charts render fixed lists that are never reordered.
+    "react/no-array-index-key": "off",
+    // Sorting a fresh copy, `new Array(n)`, spreading in `map` and sequential awaits are all deliberate here.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "oxc/no-map-spread": "off",
+    "eslint/no-await-in-loop": "off",
+    "eslint/no-shadow": "off",
+    // Zustand actions never use `this`, and `[...text]` is how code points are counted.
+    "typescript/unbound-method": "off",
+    "typescript/no-misused-spread": "off",
+    // `tsc` already checks that every path of a typed function returns.
+    "typescript/consistent-return": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    "eslint/no-unused-vars": [
+      "error",
+      { "ignoreRestSiblings": true, "varsIgnorePattern": "^_", "argsIgnorePattern": "^_" }
+    ],
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }]
   }
 }

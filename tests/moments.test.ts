@@ -18,7 +18,11 @@ const PEOPLE = ["가온", "나린", "다솜"];
 /** `[day, "HH:MM", speaker index, text]`, day 1 being 2024-03-01. */
 function room(lines: Array<[number, string, number, string]>): Corpus {
   // Everyone is introduced in a fixed order, so indices match PEOPLE.
-  const intro = PEOPLE.map((speaker) => ({ ts: new Date(2024, 1, 1).getTime(), speaker, text: `${speaker}님이 들어왔습니다.` }));
+  const intro = PEOPLE.map((speaker) => ({
+    ts: new Date(2024, 1, 1).getTime(),
+    speaker,
+    text: `${speaker}님이 들어왔습니다.`,
+  }));
   const messages = lines.map(([day, at, who, text]) => {
     const [h, m] = at.split(":").map(Number);
     return { ts: new Date(2024, 2, day, h, m).getTime(), speaker: PEOPLE[who], text };
@@ -33,23 +37,46 @@ const momentsOf = (corpus: Corpus) => {
 
 describe("moments", () => {
   it("quotes the first thing said, not a photo", () => {
-    const m = momentsOf(room([[1, "09:00", 0, "사진"], [1, "09:01", 1, "안녕"]]));
+    const m = momentsOf(
+      room([
+        [1, "09:00", 0, "사진"],
+        [1, "09:01", 1, "안녕"],
+      ]),
+    );
     expect(m.first).toMatchObject({ speaker: 1, text: "안녕" });
   });
 
   it("does not take a held-down key for the longest message", () => {
-    const m = momentsOf(room([[1, "09:00", 0, "ㅋ".repeat(90)], [1, "09:01", 1, "내일 아침 아홉 시에 만나자"]]));
+    const m = momentsOf(
+      room([
+        [1, "09:00", 0, "ㅋ".repeat(90)],
+        [1, "09:01", 1, "내일 아침 아홉 시에 만나자"],
+      ]),
+    );
     expect(m.longestMessage).toMatchObject({ speaker: 1, length: 15 });
   });
 
   it("finds the longest run by one person, and a lull ends it", () => {
-    const m = momentsOf(room([[1, "09:00", 0, "하나"], [1, "09:01", 0, "둘"], [1, "12:00", 0, "셋"], [1, "12:01", 1, "넷"]]));
+    const m = momentsOf(
+      room([
+        [1, "09:00", 0, "하나"],
+        [1, "09:01", 0, "둘"],
+        [1, "12:00", 0, "셋"],
+        [1, "12:01", 1, "넷"],
+      ]),
+    );
     expect(m.monologue).toMatchObject({ speaker: 0, count: 2 });
   });
 
   it("measures attendance, streaks and absences per person", () => {
     const m = momentsOf(
-      room([[1, "09:00", 0, "하나"], [1, "09:01", 1, "둘"], [2, "09:00", 0, "셋"], [3, "09:00", 0, "넷"], [8, "09:00", 0, "다섯"]]),
+      room([
+        [1, "09:00", 0, "하나"],
+        [1, "09:01", 1, "둘"],
+        [2, "09:00", 0, "셋"],
+        [3, "09:00", 0, "넷"],
+        [8, "09:00", 0, "다섯"],
+      ]),
     );
     expect(m.attendance[0].days).toBe(4);
     expect(m.attendance[0].streak?.days).toBe(3);
@@ -60,12 +87,25 @@ describe("moments", () => {
   });
 
   it("names nobody the top of a tied day", () => {
-    const m = momentsOf(room([[1, "09:00", 0, "하나"], [1, "09:01", 1, "둘"], [2, "09:00", 1, "셋"]]));
+    const m = momentsOf(
+      room([
+        [1, "09:00", 0, "하나"],
+        [1, "09:01", 1, "둘"],
+        [2, "09:00", 1, "셋"],
+      ]),
+    );
     expect([...m.dayTops]).toEqual([0, 1, 0]);
   });
 
   it("lets a night run past midnight", () => {
-    const m = momentsOf(room([[1, "22:00", 0, "하나"], [2, "02:30", 1, "둘"], [2, "02:40", 1, "셋"], [2, "09:00", 2, "넷"]]));
+    const m = momentsOf(
+      room([
+        [1, "22:00", 0, "하나"],
+        [2, "02:30", 1, "둘"],
+        [2, "02:40", 1, "셋"],
+        [2, "09:00", 2, "넷"],
+      ]),
+    );
     expect([...m.dayFirsts]).toEqual([1, 0, 1]);
     expect([...m.dayLasts]).toEqual([0, 1, 1]);
     expect([...m.lateNights]).toEqual([0, 1, 0]);
@@ -99,7 +139,11 @@ describe("moments", () => {
   });
 
   it("reads mentions, longest name first", () => {
-    const messages = ["김서", "김서연", "이준"].map((speaker, k) => ({ ts: new Date(2024, 2, 1, 9, k).getTime(), speaker, text: "안녕" }));
+    const messages = ["김서", "김서연", "이준"].map((speaker, k) => ({
+      ts: new Date(2024, 2, 1, 9, k).getTime(),
+      speaker,
+      text: "안녕",
+    }));
     messages.push({ ts: new Date(2024, 2, 1, 9, 5).getTime(), speaker: "이준", text: "@김서연 어디야" });
     const corpus = corpusOf(messages);
     const m = momentsOf(corpus);
@@ -109,14 +153,26 @@ describe("moments", () => {
 
   it("separates calls placed, missed and their length", () => {
     const m = momentsOf(
-      room([[1, "09:00", 0, "보이스톡 해요"], [1, "09:10", 0, "보이스톡 종료 10:05"], [1, "10:00", 1, "페이스톡 해요"], [1, "10:01", 1, "페이스톡 부재중"], [1, "10:02", 1, "음성메시지"]]),
+      room([
+        [1, "09:00", 0, "보이스톡 해요"],
+        [1, "09:10", 0, "보이스톡 종료 10:05"],
+        [1, "10:00", 1, "페이스톡 해요"],
+        [1, "10:01", 1, "페이스톡 부재중"],
+        [1, "10:02", 1, "음성메시지"],
+      ]),
     );
     expect(m.calls).toMatchObject({ total: 2, missed: 1, totalMs: 605_000, longestMs: 605_000 });
     expect([...m.calls.placed]).toEqual([1, 1, 0]);
   });
 
   it("notices the question a conversation ended on, and the second message nobody asked for", () => {
-    const m = momentsOf(room([[1, "09:00", 0, "뭐해"], [1, "09:15", 0, "자?ㅋㅋ"], [1, "15:00", 1, "일어났어"]]));
+    const m = momentsOf(
+      room([
+        [1, "09:00", 0, "뭐해"],
+        [1, "09:15", 0, "자?ㅋㅋ"],
+        [1, "15:00", 1, "일어났어"],
+      ]),
+    );
     expect([...m.nudges]).toEqual([1, 0, 0]);
     expect([...m.unanswered]).toEqual([1, 0, 0]);
   });
@@ -152,7 +208,12 @@ describe("expressions", () => {
   });
 
   it("counts messages, not occurrences, by person and by month", () => {
-    const corpus = room([[1, "09:00", 0, "고마워 고마워"], [1, "09:01", 1, "감사"], [40, "09:00", 1, "감사합니다"], [40, "09:01", 1, "사진"]]);
+    const corpus = room([
+      [1, "09:00", 0, "고마워 고마워"],
+      [1, "09:01", 1, "감사"],
+      [40, "09:00", 1, "감사합니다"],
+      [40, "09:01", 1, "사진"],
+    ]);
     const r = analyzeExpressions(buildView(corpus, fullRange(corpus)), 3);
     const e = EXPRESSIONS.findIndex((x) => x.id === "thanks");
     expect([...r.counts.subarray(e * 3, e * 3 + 3)]).toEqual([1, 2, 0]);

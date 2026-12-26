@@ -9,7 +9,9 @@ export type { ProgressUpdate, Prepared, SpeakerSummary, RoomMeta };
 /** The worker did not start, or died. The next call starts another. */
 export class WorkerFailedError extends Error {
   constructor() {
-    super("분석 프로그램을 실행하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요. 계속 실패하면 페이지를 새로 고치세요.");
+    super(
+      "분석 프로그램을 실행하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요. 계속 실패하면 페이지를 새로 고치세요.",
+    );
     this.name = "WorkerFailedError";
   }
 }
@@ -56,12 +58,7 @@ export function prepare(input: PrepareInput, onProgress?: OnProgress): Promise<P
   return call((api) => api.prepare(Comlink.transfer(input, transfer), proxied(onProgress)));
 }
 
-export function run(
-  roomId: string,
-  excluded: number[],
-  roomName: string | null,
-  onProgress?: OnProgress,
-) {
+export function run(roomId: string, excluded: number[], roomName: string | null, onProgress?: OnProgress) {
   return call((api) => api.run(roomId, excluded, roomName, proxied(onProgress)));
 }
 

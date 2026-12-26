@@ -35,13 +35,19 @@ function MonthSheet({ time }: { time: Report["time"] }) {
   const sized = months.map((_, i) => {
     const columns = i + 1;
     const rows = Math.ceil(months.length / columns);
-    return { columns, cell: Math.min((INNER - GAP * (columns - 1)) / columns / 7, ((SHEET - GAP * (rows - 1)) / rows - HEAD) / 6) };
+    return {
+      columns,
+      cell: Math.min((INNER - GAP * (columns - 1)) / columns / 7, ((SHEET - GAP * (rows - 1)) / rows - HEAD) / 6),
+    };
   });
   const { columns, cell } = sized.reduce((best, s) => (s.cell > best.cell ? s : best));
   const spansYears = months[0].year !== months[months.length - 1].year;
 
   return (
-    <div className="grid content-start justify-between" style={{ height: SHEET, gap: GAP, gridTemplateColumns: `repeat(${columns}, ${cell * 7}px)` }}>
+    <div
+      className="grid content-start justify-between"
+      style={{ height: SHEET, gap: GAP, gridTemplateColumns: `repeat(${columns}, ${cell * 7}px)` }}
+    >
       {months.map((m, i) => (
         <div key={`${m.year}-${m.month}`}>
           <p className={LABEL} style={{ height: HEAD }}>
@@ -74,13 +80,17 @@ function YearSheet({ time }: { time: Report["time"] }) {
     <div style={{ height: SHEET }}>
       <div className={`flex text-center ${LABEL}`} style={{ height: HEAD, paddingLeft: SIDE }}>
         {Array.from({ length: 12 }, (_, m) => (
-          <span key={m} style={{ width }}>{m + 1}</span>
+          <span key={m} style={{ width }}>
+            {m + 1}
+          </span>
         ))}
       </div>
       <div className="flex flex-col" style={{ gap: GAP }}>
         {years.map(({ year, months }) => (
           <div key={year} className="flex" style={{ height: band }}>
-            <p className={`self-center ${LABEL}`} style={{ width: SIDE }}>{year}</p>
+            <p className={`self-center ${LABEL}`} style={{ width: SIDE }}>
+              {year}
+            </p>
             {months.map((cells, m) => (
               <div key={m} style={{ width }}>
                 {cells.map((level, w) => (
@@ -100,7 +110,10 @@ export function CoverFace({ report, room, when, tone }: FaceProps) {
   const { overview, time } = report;
   return (
     <>
-      <p className="line-clamp-2 font-extrabold leading-[1.12] tracking-[-0.045em]" style={{ fontSize: Math.max(44, fit(room, 76)) }}>
+      <p
+        className="line-clamp-2 font-extrabold leading-[1.12] tracking-[-0.045em]"
+        style={{ fontSize: Math.max(44, fit(room, 76)) }}
+      >
         {room}
       </p>
       <p className="mt-3 text-[23px] font-medium">{when}</p>
@@ -110,7 +123,10 @@ export function CoverFace({ report, room, when, tone }: FaceProps) {
       </div>
 
       <div className="mt-auto">
-        <p className="font-extrabold leading-none tracking-[-0.055em]" style={{ fontSize: fit(`${formatCount(overview.messages)}개`, 92) }}>
+        <p
+          className="font-extrabold leading-none tracking-[-0.055em]"
+          style={{ fontSize: fit(`${formatCount(overview.messages)}개`, 92) }}
+        >
           {formatCount(overview.messages)}
           <span className="ml-1.5 text-[34px] tracking-normal">개</span>
         </p>
@@ -119,7 +135,12 @@ export function CoverFace({ report, room, when, tone }: FaceProps) {
             tone={tone}
             columns={3}
             items={[
-              ["글자 수", overview.characters >= 100_000 ? `${formatCount(Math.round(overview.characters / 10_000))}만 자` : `${formatCount(overview.characters)}자`],
+              [
+                "글자 수",
+                overview.characters >= 100_000
+                  ? `${formatCount(Math.round(overview.characters / 10_000))}만 자`
+                  : `${formatCount(overview.characters)}자`,
+              ],
               ["대화한 날", `${formatCount(overview.activeDays)}일`],
               ["대화한 날 평균", `${formatCount(Math.round(overview.perActiveDay))}개`],
             ]}

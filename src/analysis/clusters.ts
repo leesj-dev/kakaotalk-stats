@@ -32,11 +32,7 @@ const SHOWN = 12;
 /** One spelled inside the other is one word cut two ways. */
 const sameWord = (a: string, b: string) => a.includes(b) || b.includes(a);
 
-export function analyzeClusters(
-  view: View,
-  sessions: Sessions,
-  tokenizer: NounReader,
-): WordCluster[] {
+export function analyzeClusters(view: View, sessions: Sessions, tokenizer: NounReader): WordCluster[] {
   const { idx, corpus } = view;
   const raw = new Map<string, number>();
   const stretches: Array<Set<string>> = [];

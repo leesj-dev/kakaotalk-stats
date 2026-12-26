@@ -35,15 +35,14 @@ export function Chord({ names, colors, counts }: ChordProps) {
       for (let j = 0; j < N; j++) row.push(counts[i * N + j]);
       matrix.push(row);
     }
-    const layout = chordLayout().padAngle(0.04).sortSubgroups((a, b) => b - a);
+    const layout = chordLayout()
+      .padAngle(0.04)
+      .sortSubgroups((a, b) => b - a);
     const result = layout(matrix);
     return { groups: result.groups, ribbons: [...result] };
   }, [counts, N]);
 
-  const ribbonPath = useMemo(
-    () => ribbonGenerator().radius(inner),
-    [inner],
-  );
+  const ribbonPath = useMemo(() => ribbonGenerator().radius(inner), [inner]);
 
   const arcPath = (startAngle: number, endAngle: number) => {
     const p = (angle: number, r: number) => [

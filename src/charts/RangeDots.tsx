@@ -41,7 +41,10 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
   const trackW = Math.max(60, width - labelW - padRight);
   const xOf = (ms: number) => labelW + axis.to(ms) * trackW;
 
-  const ticks = [{ ms: 0, label: "즉시" }, ...gapTicks(resolutionMs, capMs).map((ms) => ({ ms, label: formatDuration(ms) }))];
+  const ticks = [
+    { ms: 0, label: "즉시" },
+    ...gapTicks(resolutionMs, capMs).map((ms) => ({ ms, label: formatDuration(ms) })),
+  ];
 
   const rowH = 32;
   const height = data.length * rowH + 24;
@@ -59,13 +62,7 @@ export function RangeDots({ data, capMs, resolutionMs }: RangeDotsProps) {
               stroke="var(--c-grid)"
               strokeWidth={1}
             />
-            <text
-              x={xOf(tick.ms)}
-              y={height - 6}
-              fontSize={12}
-              fill="var(--c-ink-3)"
-              textAnchor="middle"
-            >
+            <text x={xOf(tick.ms)} y={height - 6} fontSize={12} fill="var(--c-ink-3)" textAnchor="middle">
               {tick.label}
             </text>
           </g>

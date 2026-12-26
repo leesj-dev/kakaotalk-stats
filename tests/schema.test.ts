@@ -34,8 +34,9 @@ const CONSTANT: Record<Part, string> = { parser: "PARSER_SCHEMA", nouns: "NOUNS_
  * Only the first in line: bumping it covers everything made from it.
  */
 function forgotten(lock: Lock, now: Lock): string | null {
-  const part = (Object.keys(COVERED_BY) as Part[])
-    .find((part) => lock.hash[part] !== now.hash[part] && COVERED_BY[part].every((p) => lock.schema[p] === now.schema[p]));
+  const part = (Object.keys(COVERED_BY) as Part[]).find(
+    (part) => lock.hash[part] !== now.hash[part] && COVERED_BY[part].every((p) => lock.schema[p] === now.schema[p]),
+  );
   return part === undefined ? null : CONSTANT[part];
 }
 
@@ -51,7 +52,9 @@ const hashOf = (value: unknown) => createHash("sha256").update(JSON.stringify(va
 function corpora(): Corpus[] {
   const sample = readFileSync(new URL("../public/sample-chat.csv", import.meta.url), "utf8");
   const texts = [fixtures.ANDROID, fixtures.IOS, fixtures.PC_TXT, fixtures.CSV, fixtures.IOS_EN, sample];
-  return texts.map((text, i) => buildCorpus([parseWithFormat(text, detectFormat(text)!.format)], { roomId: `r${i}`, roomName: "방" }));
+  return texts.map((text, i) =>
+    buildCorpus([parseWithFormat(text, detectFormat(text)!.format)], { roomId: `r${i}`, roomName: "방" }),
+  );
 }
 
 async function current(): Promise<Lock> {
@@ -80,9 +83,14 @@ describe("saved results", () => {
     const lock = existsSync(LOCK) ? (JSON.parse(readFileSync(LOCK, "utf8")) as Lock) : null;
     if (lock !== null) {
       const name = forgotten(lock, now);
-      expect(name, `결과가 바뀌었지만 버전이 그대로입니다. ${name} 값을 올린 뒤 npm run schema:lock을 실행하세요.`).toBeNull();
+      // oxlint-disable-next-line vitest/no-conditional-expect -- nothing to compare before the first lock
+      expect(
+        name,
+        `결과가 바뀌었지만 버전이 그대로입니다. ${name} 값을 올린 뒤 npm run schema:lock을 실행하세요.`,
+      ).toBeNull();
     }
     if (process.env.SCHEMA_LOCK === "update") writeFileSync(LOCK, `${JSON.stringify(now, null, 2)}\n`);
+    // oxlint-disable-next-line vitest/no-conditional-expect -- the run either records or compares
     else expect(now, "버전이 바뀌었습니다. npm run schema:lock을 실행해 새 결과를 기록하세요.").toEqual(lock);
   });
 

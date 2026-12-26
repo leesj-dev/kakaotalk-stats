@@ -39,10 +39,7 @@ export function ActivityClock({ byHour, bySpeaker, speakers }: ActivityClockProp
     const a0 = (hour / 24) * TAU - Math.PI / 2 + 0.012;
     const a1 = ((hour + 1) / 24) * TAU - Math.PI / 2 - 0.012;
     const r = inner + (outer - inner) * (value / max);
-    const p = (angle: number, radius: number) => [
-      cx + Math.cos(angle) * radius,
-      cy + Math.sin(angle) * radius,
-    ];
+    const p = (angle: number, radius: number) => [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius];
     const [x0, y0] = p(a0, inner);
     const [x1, y1] = p(a1, inner);
     const [x2, y2] = p(a1, r);
@@ -122,13 +119,7 @@ export function ActivityClock({ byHour, bySpeaker, speakers }: ActivityClockProp
         >
           {[...byHour].indexOf(max)}시
         </text>
-        <text
-          x={cx}
-          y={cy + size * 0.058}
-          fontSize={12}
-          fill="var(--c-ink-3)"
-          textAnchor="middle"
-        >
+        <text x={cx} y={cy + size * 0.058} fontSize={12} fill="var(--c-ink-3)" textAnchor="middle">
           최다
         </text>
       </svg>

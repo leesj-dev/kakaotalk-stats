@@ -27,7 +27,16 @@ export function TitleHolders({ before, after, names }: { before: Report; after: 
     <Figure title="칭호의 주인">
       <DataTable head={["칭호", ...names]}>
         {rows.map((r) => (
-          <DataRow key={r.id} cells={[<span key="label" className={r.a === r.b ? "" : "font-bold"}>{r.label}</span>, who(r.a), who(r.b)]} />
+          <DataRow
+            key={r.id}
+            cells={[
+              <span key="label" className={r.a === r.b ? "" : "font-bold"}>
+                {r.label}
+              </span>,
+              who(r.a),
+              who(r.b),
+            ]}
+          />
         ))}
       </DataTable>
     </Figure>

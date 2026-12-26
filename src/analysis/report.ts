@@ -89,7 +89,9 @@ function wordsOf(corpus: Corpus, tokenizer: Tokenizer, excluded: ReadonlySet<num
   tokenizer.learn([]); // the previous room's words are not this one's
   const view = buildView(corpus, fullRange(corpus), excluded);
   const { current, past } = analyzeBuzz(view, tokenizer);
-  return [...corpus.speakers, ...[...current, ...past].map((w) => w.stem), ...findRoomWords(view, tokenizer)].filter((w) => !/[ㄱ-ㆎ]/.test(w));
+  return [...corpus.speakers, ...[...current, ...past].map((w) => w.stem), ...findRoomWords(view, tokenizer)].filter(
+    (w) => !/[ㄱ-ㆎ]/.test(w),
+  );
 }
 
 /** What the analyser knows of this room, its own words looked for on first use. */

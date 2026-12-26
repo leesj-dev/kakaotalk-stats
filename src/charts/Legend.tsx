@@ -48,7 +48,13 @@ export function Legend({ items, selection }: { items: LegendItem[]; selection?: 
         const key = item.key ?? item.label;
         const on = selected === key;
         return (
-          <button key={key} type="button" onClick={() => onSelect(on ? null : key)} aria-pressed={on} className={chip(on)}>
+          <button
+            key={key}
+            type="button"
+            onClick={() => onSelect(on ? null : key)}
+            aria-pressed={on}
+            className={chip(on)}
+          >
             <Swatch color={item.color} />
             <span className="max-w-[9rem] truncate">{item.label}</span>
           </button>

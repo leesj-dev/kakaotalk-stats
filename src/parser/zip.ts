@@ -82,7 +82,8 @@ export async function unzipTexts(buffer: ArrayBuffer, limit = MAX_TEXT_BYTES): P
     if (start + size > buffer.byteLength) throw damaged();
     if (method !== 0 && method !== 8) throw new Error("지원하지 않는 zip 압축 방식입니다.");
     if (method === 0 && size > room) throw tooLarge();
-    const content = method === 0 ? buffer.slice(start, start + size) : await inflate(new Uint8Array(buffer, start, size), room);
+    const content =
+      method === 0 ? buffer.slice(start, start + size) : await inflate(new Uint8Array(buffer, start, size), room);
     room -= content.byteLength;
     out.push({ name: name.split("/").pop()!, buffer: content });
   }

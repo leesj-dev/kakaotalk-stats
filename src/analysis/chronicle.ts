@@ -65,20 +65,29 @@ export function analyzeChronicle(
 
   // ---- days far busier than the ones around them ----
   const busy = busyDays(time);
-  const words = tokenizer === null ? new Map<number, string[]>() : wordsOfDays(view, new Set(busy.map((b) => b.day)), tokenizer);
+  const words =
+    tokenizer === null ? new Map<number, string[]>() : wordsOfDays(view, new Set(busy.map((b) => b.day)), tokenizer);
   for (const b of busy) out.push({ kind: "busy", ...b, words: words.get(b.day) ?? [] });
 
   // ---- crazes, dated by the message that began each one's run ----
   const { periods } = buzz ?? { periods: null };
   if (buzz !== null && periods !== null) {
-    const strongest = crazesOf(buzz).sort((a, b) => b.score - a.score).slice(0, BUZZ_SHOWN);
+    const strongest = crazesOf(buzz)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, BUZZ_SHOWN);
     for (const w of strongest) {
       const key = periods.keys[w.since];
       const parts = monthIndexToParts(key);
       const start = periods.unit === "week" ? key : dayIndex(new Date(parts.year, parts.month - 1, 1).getTime());
       // `people` is in the order they picked it up.
       const keenest = w.people.reduce((a, b) => (b.count > a.count ? b : a));
-      out.push({ kind: "buzz", day: Math.max(start, time.days[0]), word: w.word, speaker: keenest.speaker, unit: periods.unit });
+      out.push({
+        kind: "buzz",
+        day: Math.max(start, time.days[0]),
+        word: w.word,
+        speaker: keenest.speaker,
+        unit: periods.unit,
+      });
     }
   }
 
@@ -112,7 +121,9 @@ function busyDays(time: TimeReport): Array<{ day: number; messages: number; rati
   const spikes: Array<{ day: number; messages: number; ratio: number }> = [];
   active.forEach(({ day, messages }, k) => {
     if (messages < BUSY_LEAST) return;
-    const around = [...active.slice(Math.max(0, k - AROUND), k), ...active.slice(k + 1, k + 1 + AROUND)].map((d) => d.messages);
+    const around = [...active.slice(Math.max(0, k - AROUND), k), ...active.slice(k + 1, k + 1 + AROUND)].map(
+      (d) => d.messages,
+    );
     if (around.length < AROUND / 2) return;
     const ratio = messages / medianSorted(around.sort((a, b) => a - b));
     if (ratio >= BUSY_RATIO) spikes.push({ day, messages, ratio });
@@ -129,11 +140,7 @@ function busyDays(time: TimeReport): Array<{ day: number; messages: number; rati
 }
 
 /** What each of these days talked about that the rest of the room's time did not. */
-function wordsOfDays(
-  view: View,
-  days: ReadonlySet<number>,
-  tokenizer: NounReader,
-): Map<number, string[]> {
+function wordsOfDays(view: View, days: ReadonlySet<number>, tokenizer: NounReader): Map<number, string[]> {
   const { idx, corpus } = view;
   const all = new Map<string, number>();
   const byDay = new Map<number, Map<string, number>>();

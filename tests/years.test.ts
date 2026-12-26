@@ -74,7 +74,11 @@ describe("year axes", () => {
   });
 
   it("runs the total on through quiet days and stops at the window", () => {
-    const corpus = room([[at(2025, 1, 2), "가", "하나"], [at(2025, 1, 2), "나", "둘"], [at(2025, 2, 1), "가", "셋"]]);
+    const corpus = room([
+      [at(2025, 1, 2), "가", "하나"],
+      [at(2025, 1, 2), "나", "둘"],
+      [at(2025, 2, 1), "가", "셋"],
+    ]);
     const window = { from: at(2025, 1, 1, 0), to: at(2025, 2, 3) };
     const { time } = buildReport(corpus, { range: window });
     const total = runningTotal(time, window);
@@ -86,7 +90,10 @@ describe("year axes", () => {
   });
 
   it("builds a report for a year nobody spoke in", () => {
-    const corpus = room([[at(2023, 5, 2), "가", "하나"], [at(2025, 5, 2), "나", "둘"]]);
+    const corpus = room([
+      [at(2023, 5, 2), "가", "하나"],
+      [at(2025, 5, 2), "나", "둘"],
+    ]);
     const w = yearWindows(fullRange(corpus), 2024, 2025);
     expect(buildReport(corpus, { range: w.before }).overview.messages).toBe(0);
   });
@@ -97,7 +104,8 @@ describe("words between years", () => {
   for (let i = 0; i < 300; i++) {
     lines.push([at(2024, 5, 1) + i * 60_000, "가", `점심 ${i % 5 === 0 ? "학교" : "커피"}`]);
     // Twice the talk, so an unchanged word doubles in count without having grown.
-    for (let j = 0; j < 2; j++) lines.push([at(2025, 5, 1) + (i * 2 + j) * 60_000, "가", `점심 ${i % 5 === 0 ? "회사" : "커피"}`]);
+    for (let j = 0; j < 2; j++)
+      lines.push([at(2025, 5, 1) + (i * 2 + j) * 60_000, "가", `점심 ${i % 5 === 0 ? "회사" : "커피"}`]);
   }
   const corpus = room(lines);
   const w = yearWindows(fullRange(corpus), 2024, 2025);

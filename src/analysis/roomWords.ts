@@ -32,7 +32,30 @@ const LOOSE_OPEN = ["는", "도", "로", "에", "만"];
 const LOOSE_CLOSED = ["이", "은", "을", "도", "에", "만"];
 const ALL = [...new Set([...CERTAIN_OPEN, ...CERTAIN_CLOSED, ...LOOSE_OPEN, ...LOOSE_CLOSED])];
 
-const HADA = ["하다", "하네", "하네요", "하군", "하군요", "하는", "하는군", "한", "하게", "하고", "하면", "하니", "하지", "하죠", "하노", "함", "해", "해요", "했다", "했네", "할", "합니다"];
+const HADA = [
+  "하다",
+  "하네",
+  "하네요",
+  "하군",
+  "하군요",
+  "하는",
+  "하는군",
+  "한",
+  "하게",
+  "하고",
+  "하면",
+  "하니",
+  "하지",
+  "하죠",
+  "하노",
+  "함",
+  "해",
+  "해요",
+  "했다",
+  "했네",
+  "할",
+  "합니다",
+];
 /** How many forms of 하다. Two could be 못한 and 못해; three is a pattern. */
 const MIN_HADA = 3;
 /** 그러하다, 이러하다, 어떠하다 point at things; 그러 is not a word. 구러 is 그러 said for fun. */
@@ -86,7 +109,8 @@ export function findRoomWords(view: View, tokenizer: Tokenizer): string[] {
   };
   for (const [form, { count, speakers }] of forms) {
     for (const ending of HADA) {
-      if (form.length - ending.length >= 2 && form.endsWith(ending)) addTo(roots, form.slice(0, -ending.length), ending, count, speakers);
+      if (form.length - ending.length >= 2 && form.endsWith(ending))
+        addTo(roots, form.slice(0, -ending.length), ending, count, speakers);
     }
     for (const particle of ALL) {
       if (!form.endsWith(particle)) continue;
@@ -125,7 +149,8 @@ export function findRoomWords(view: View, tokenizer: Tokenizer): string[] {
     // Two dictionary nouns written as one need no proof that they are nouns.
     const enough = proofs >= MIN_CERTAIN || (proofs === 1 && kinds.length > MIN_PARTICLES);
     if (!enough && tokenizer.lexicon(word) !== "noun") continue;
-    if (breaks(word, proofs >= BEYOND_DOUBT ? "certain" : "likely")) found.set(word, Math.max(count, found.get(word) ?? 0));
+    if (breaks(word, proofs >= BEYOND_DOUBT ? "certain" : "likely"))
+      found.set(word, Math.max(count, found.get(word) ?? 0));
   }
   return [...found]
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))

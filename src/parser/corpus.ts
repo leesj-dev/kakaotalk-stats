@@ -21,7 +21,9 @@ const sameSaid = (msg: RawMessage) => `${msg.speaker ?? ""}\0${msg.text}`;
 
 function inOrder(messages: RawMessage[]): RawMessage[] {
   // Stable, so messages of one time keep their exported order.
-  return messages.some((m, i) => i > 0 && m.ts < messages[i - 1].ts) ? [...messages].sort((a, b) => a.ts - b.ts) : messages;
+  return messages.some((m, i) => i > 0 && m.ts < messages[i - 1].ts)
+    ? [...messages].sort((a, b) => a.ts - b.ts)
+    : messages;
 }
 
 /**
@@ -90,25 +92,38 @@ function withoutOverlap(results: ParseResult[]): { messages: RawMessage[]; forma
   if (results.length === 1) return { messages: results[0].messages, format: results[0].format };
   const resolution = (r: ParseResult) => SOURCE_RESOLUTION_MS[r.format];
   const ordered = [...results].sort((a, b) => resolution(a) - resolution(b));
-  const files = ordered.map((r) => ({ format: r.format, coarse: resolution(r) > 1_000, messages: inOrder(r.messages) }));
+  const files = ordered.map((r) => ({
+    format: r.format,
+    coarse: resolution(r) > 1_000,
+    messages: inOrder(r.messages),
+  }));
 
   // A room made of both kinds goes by the coarser one, but still has seconds on some.
   const isExact = (file: (typeof files)[number], msg: RawMessage) => !file.coarse || msg.ts % 60_000 !== 0;
-  const exact = files.map((f) => (f.coarse ? f.messages.filter((m) => isExact(f, m)) : f.messages)).reduce(mergeOrdered, []);
+  const exact = files
+    .map((f) => (f.coarse ? f.messages.filter((m) => isExact(f, m)) : f.messages))
+    .reduce(mergeOrdered, []);
   const rough = files.find((f) => f.messages.some((m) => !isExact(f, m)));
   if (rough === undefined) return { messages: exact, format: files[0]?.format ?? "csv" };
 
-  const byMinute = files.map((f) => f.messages.map((m) => (isExact(f, m) ? { ...m, ts: minuteOf(m.ts) } : m))).reduce(mergeOrdered, []);
+  const byMinute = files
+    .map((f) => f.messages.map((m) => (isExact(f, m) ? { ...m, ts: minuteOf(m.ts) } : m)))
+    .reduce(mergeOrdered, []);
   const known = new Map<string, number>();
   const keyOf = (msg: RawMessage) => `${minuteOf(msg.ts)}\0${sameSaid(msg)}`;
   for (const msg of exact) known.set(keyOf(msg), (known.get(keyOf(msg)) ?? 0) + 1);
-  const rest = exact.length === 0 ? byMinute : byMinute.filter((msg) => {
-    const n = known.get(keyOf(msg)) ?? 0;
-    if (n > 0) known.set(keyOf(msg), n - 1);
-    return n === 0;
-  });
+  const rest =
+    exact.length === 0
+      ? byMinute
+      : byMinute.filter((msg) => {
+          const n = known.get(keyOf(msg)) ?? 0;
+          if (n > 0) known.set(keyOf(msg), n - 1);
+          return n === 0;
+        });
   // The room is only as precise as the coarsest file that added to it.
-  return rest.length === 0 ? { messages: exact, format: files[0].format } : { messages: [...rest, ...exact], format: rough.format };
+  return rest.length === 0
+    ? { messages: exact, format: files[0].format }
+    : { messages: [...rest, ...exact], format: rough.format };
 }
 
 /**

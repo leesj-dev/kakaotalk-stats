@@ -45,11 +45,27 @@ export function personOf(report: Report, index: number): Person {
 }
 
 /** The lines of a profile that have something to say, with at most so many words and habits. */
-export function profileLines(report: Report, p: Person, limit: { words: number; habits: number }): Array<[string, string]> {
+export function profileLines(
+  report: Report,
+  p: Person,
+  limit: { words: number; habits: number },
+): Array<[string, string]> {
   const lines: Array<[string, string]> = [
     ["단어", p.words.slice(0, limit.words).join(", ")],
-    ["입버릇", p.habits.slice(0, limit.habits).map((h) => h.text).join(", ")],
-    ["이모지", p.emoji.slice(0, 5).map((e) => e.word).join(" ")],
+    [
+      "입버릇",
+      p.habits
+        .slice(0, limit.habits)
+        .map((h) => h.text)
+        .join(", "),
+    ],
+    [
+      "이모지",
+      p.emoji
+        .slice(0, 5)
+        .map((e) => e.word)
+        .join(" "),
+    ],
     ["답장 상대", p.partner === null ? "" : `${report.speakers[p.partner.index]} ${formatCount(p.partner.count)}번`],
   ];
   return lines.filter(([, value]) => value !== "");

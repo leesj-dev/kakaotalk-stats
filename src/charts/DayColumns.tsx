@@ -27,7 +27,15 @@ export function DayColumns({ days, counts }: { days: number[]; counts: Uint32Arr
   const slot = plotW / Math.max(1, N);
   const barW = Math.max(2, Math.min(28, slot * 0.72));
 
-  const ticks = useMemo(() => niceTicks(counts.reduce((a, b) => Math.max(a, b), 0), 4, 1), [counts]);
+  const ticks = useMemo(
+    () =>
+      niceTicks(
+        counts.reduce((a, b) => Math.max(a, b), 0),
+        4,
+        1,
+      ),
+    [counts],
+  );
   const top = ticks[ticks.length - 1];
   const yOf = (v: number) => PAD_TOP + PLOT - (v / top) * PLOT;
 
@@ -67,7 +75,16 @@ export function DayColumns({ days, counts }: { days: number[]; counts: Uint32Arr
     <div ref={ref} className="relative flex">
       <svg width={PAD_LEFT} height={HEIGHT} aria-hidden="true" className="block shrink-0">
         {ticks.map((t) => (
-          <text key={t} x={PAD_LEFT - 10} y={yOf(t)} fontSize={13} fill="var(--c-ink-3)" textAnchor="end" dominantBaseline="middle" className="tnum">
+          <text
+            key={t}
+            x={PAD_LEFT - 10}
+            y={yOf(t)}
+            fontSize={13}
+            fill="var(--c-ink-3)"
+            textAnchor="end"
+            dominantBaseline="middle"
+            className="tnum"
+          >
             {formatCount(t)}
           </text>
         ))}
@@ -88,7 +105,14 @@ export function DayColumns({ days, counts }: { days: number[]; counts: Uint32Arr
         >
           <rect width={plotW} height={HEIGHT} fill="transparent" />
           {ticks.map((t) => (
-            <line key={t} x1={0} x2={plotW} y1={yOf(t)} y2={yOf(t)} stroke={t === 0 ? "var(--c-axis)" : "var(--c-grid)"} />
+            <line
+              key={t}
+              x1={0}
+              x2={plotW}
+              y1={yOf(t)}
+              y2={yOf(t)}
+              stroke={t === 0 ? "var(--c-axis)" : "var(--c-grid)"}
+            />
           ))}
           {hover >= 0 && <rect x={hover * slot} y={PAD_TOP} width={slot} height={PLOT} fill="var(--c-paper-inset)" />}
           <path d={bars} fill="var(--c-mark-strong)" />

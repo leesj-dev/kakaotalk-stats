@@ -10,15 +10,7 @@ interface RidgeDatum {
   density: Float64Array;
 }
 
-export function RidgeLine({
-  data,
-  capMs,
-  resolutionMs,
-}: {
-  data: RidgeDatum[];
-  capMs: number;
-  resolutionMs: number;
-}) {
+export function RidgeLine({ data, capMs, resolutionMs }: { data: RidgeDatum[]; capMs: number; resolutionMs: number }) {
   const [ref, width] = useMeasure<HTMLDivElement>();
 
   const axis = replyAxis(resolutionMs);
@@ -38,33 +30,14 @@ export function RidgeLine({
 
   return (
     <div ref={ref} className="relative">
-      <svg
-        width="100%"
-        height={height}
-        role="img"
-        aria-label="사람별 답장 시간 분포"
-        className="block"
-      >
+      <svg width="100%" height={height} role="img" aria-label="사람별 답장 시간 분포" className="block">
         <text x={labelW} y={height - 6} fontSize={12} fill="var(--c-ink-3)" textAnchor="start">
           즉시
         </text>
         {ticks.map((ms) => (
           <g key={ms}>
-            <line
-              x1={xOfMs(ms)}
-              x2={xOfMs(ms)}
-              y1={0}
-              y2={data.length * rowH}
-              stroke="var(--c-grid)"
-              strokeWidth={1}
-            />
-            <text
-              x={xOfMs(ms)}
-              y={height - 6}
-              fontSize={12}
-              fill="var(--c-ink-3)"
-              textAnchor="middle"
-            >
+            <line x1={xOfMs(ms)} x2={xOfMs(ms)} y1={0} y2={data.length * rowH} stroke="var(--c-grid)" strokeWidth={1} />
+            <text x={xOfMs(ms)} y={height - 6} fontSize={12} fill="var(--c-ink-3)" textAnchor="middle">
               {formatDuration(ms)}
             </text>
           </g>
@@ -86,13 +59,7 @@ export function RidgeLine({
                 strokeWidth={1.6}
                 strokeLinejoin="round"
               />
-              <text
-                x={0}
-                y={base - 6}
-                fontSize={13}
-                fill="var(--c-ink)"
-                className="pointer-events-none"
-              >
+              <text x={0} y={base - 6} fontSize={13} fill="var(--c-ink)" className="pointer-events-none">
                 {d.label.length > 7 ? `${d.label.slice(0, 6)}…` : d.label}
               </text>
             </g>

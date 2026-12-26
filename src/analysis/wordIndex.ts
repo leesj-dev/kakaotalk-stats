@@ -80,7 +80,8 @@ const latest = new WeakMap<Corpus, { idx: Uint32Array; index: WordIndex }>();
 export function wordIndexOf(view: View): WordIndex {
   const { corpus, idx } = view;
   const known = latest.get(corpus);
-  if (known !== undefined && known.idx.length === idx.length && known.idx.every((i, k) => i === idx[k])) return known.index;
+  if (known !== undefined && known.idx.length === idx.length && known.idx.every((i, k) => i === idx[k]))
+    return known.index;
   const index = indexWords(view);
   latest.set(corpus, { idx, index });
   return index;

@@ -8,9 +8,21 @@ import { corpusOf } from "./helpers";
 describe("playful endings", () => {
   it("restores the spelling the analyser knows", () => {
     const pairs = [
-      ["먹었어용", "먹었어요"], ["모르겠어염", "모르겠어요"], ["거에용", "거에요"], ["그렇군용", "그렇군요"],
-      ["했죵", "했죠"], ["해보셩", "해보십시오"], ["하숑", "하십시오"], ["합니당", "합니다"], ["먹었당", "먹었다"],
-      ["먹었징", "먹었지"], ["했는뎅", "했는데"], ["있슴", "있음"], ["수고하이소", "수고하십시오"], ["모시라카노", "뭐라고 하니"], ["처어어언재네요", "천재네요"],
+      ["먹었어용", "먹었어요"],
+      ["모르겠어염", "모르겠어요"],
+      ["거에용", "거에요"],
+      ["그렇군용", "그렇군요"],
+      ["했죵", "했죠"],
+      ["해보셩", "해보십시오"],
+      ["하숑", "하십시오"],
+      ["합니당", "합니다"],
+      ["먹었당", "먹었다"],
+      ["먹었징", "먹었지"],
+      ["했는뎅", "했는데"],
+      ["있슴", "있음"],
+      ["수고하이소", "수고하십시오"],
+      ["모시라카노", "뭐라고 하니"],
+      ["처어어언재네요", "천재네요"],
     ];
     for (const [from, to] of pairs) expect(plainEndings(from)).toBe(to);
   });
@@ -35,11 +47,41 @@ describe("words of one room", () => {
   beforeAll(async () => {
     tokenizer = await createTokenizer();
     const lines = [
-      "귀하는 어디", "귀하가 먼저", "귀하를 찾는 중", "귀하의 차례", "귀하에게 줬다",
-      "비피는 왔나", "비피가 말했다", "비피를 봤다", "비피의 생각",
-      "저장공간이 없다", "저장공간을 샀다", "저장공간은 넓다", "저장공간도 있다",
-      "쉰기방기하네", "쉰기방기하군", "쉰기방기하다", "호무란이 나왔다", "호무란을 쳤다", "호무란은 처음", "호무란으로 끝", "호무란의 날", "좋아하네", "좋아하군", "좋아하다", "그러하네", "그러하군", "그러하다",
-      "수고했어용", "수고하셩", "해보숑", "먹었어용", "오늘 간다", "무조건 가야지", "상황에서는 그렇다", "상황에서도 그렇다",
+      "귀하는 어디",
+      "귀하가 먼저",
+      "귀하를 찾는 중",
+      "귀하의 차례",
+      "귀하에게 줬다",
+      "비피는 왔나",
+      "비피가 말했다",
+      "비피를 봤다",
+      "비피의 생각",
+      "저장공간이 없다",
+      "저장공간을 샀다",
+      "저장공간은 넓다",
+      "저장공간도 있다",
+      "쉰기방기하네",
+      "쉰기방기하군",
+      "쉰기방기하다",
+      "호무란이 나왔다",
+      "호무란을 쳤다",
+      "호무란은 처음",
+      "호무란으로 끝",
+      "호무란의 날",
+      "좋아하네",
+      "좋아하군",
+      "좋아하다",
+      "그러하네",
+      "그러하군",
+      "그러하다",
+      "수고했어용",
+      "수고하셩",
+      "해보숑",
+      "먹었어용",
+      "오늘 간다",
+      "무조건 가야지",
+      "상황에서는 그렇다",
+      "상황에서도 그렇다",
     ];
     const messages: RawMessage[] = Array.from({ length: lines.length * 12 }, (_, i) => ({
       ts: new Date(2026, 0, 1 + Math.floor(i / 8), 12, i % 60).getTime(),
@@ -64,7 +106,8 @@ describe("words of one room", () => {
 
   it("does not count endings and halves of words", () => {
     const top = report.words!.top.map((w) => w.word);
-    for (const junk of ["어용", "하셩", "보숑", "피", "공간", "조건", "상황에서", "기방", "호무라", "좋아", "그러"]) expect(top).not.toContain(junk);
+    for (const junk of ["어용", "하셩", "보숑", "피", "공간", "조건", "상황에서", "기방", "호무라", "좋아", "그러"])
+      expect(top).not.toContain(junk);
     expect(of("어용 노조")).toEqual(["어용", "노조"]);
   });
 
@@ -110,8 +153,12 @@ describe("English placeholders in a CSV", () => {
 `;
     const { messages } = parseWithFormat(csv, "csv");
     expect(messages.map((m) => m.text)).toEqual([
-      "안녕", "The message has been deleted.", "The message has been deleted.",
-      "Photo", "The message has been deleted.", "첫 줄\n,둘째 줄",
+      "안녕",
+      "The message has been deleted.",
+      "The message has been deleted.",
+      "Photo",
+      "The message has been deleted.",
+      "첫 줄\n,둘째 줄",
     ]);
     expect(messages.map((m) => classify(m.text, m.speaker)).filter((k) => k === Kind.Deleted)).toHaveLength(3);
   });
@@ -119,7 +166,13 @@ describe("English placeholders in a CSV", () => {
 
 describe("a very long message", () => {
   it("is cut after a line or a word, and nothing is lost", () => {
-    const texts = ["학교에서 친구를 ".repeat(1000), "친구를 만났다\n".repeat(1000), "가".repeat(5000), `\n${"가".repeat(5000)}`, "짧은 말"];
+    const texts = [
+      "학교에서 친구를 ".repeat(1000),
+      "친구를 만났다\n".repeat(1000),
+      "가".repeat(5000),
+      `\n${"가".repeat(5000)}`,
+      "짧은 말",
+    ];
     for (const text of texts) {
       const parts = pieces(text);
       expect(parts.join("")).toBe(text);

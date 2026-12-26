@@ -17,10 +17,14 @@ export function Years({ report }: { report: Report }) {
   const yearly = useSession((s) => s.yearly);
 
   const [before, after] = picked;
-  const windows = useMemo(() => yearWindows(report.fullRange, before, after, whole), [report.fullRange, before, after, whole]);
+  const windows = useMemo(
+    () => yearWindows(report.fullRange, before, after, whole),
+    [report.fullRange, before, after, whole],
+  );
 
   useEffect(() => {
     let stale = false;
+    // oxlint-disable-next-line react/set-state-in-effect -- clear the old failure before asking again
     setFailed(false);
     compareYears(before, after, whole).catch(() => {
       if (!stale) setFailed(true);
@@ -28,6 +32,7 @@ export function Years({ report }: { report: Report }) {
     return () => {
       stale = true;
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- ask again when the room or its filters change
   }, [compareYears, before, after, whole, report.roomId, report.excluded]);
 
   const pick = (side: 0 | 1, year: number) => {
@@ -60,10 +65,20 @@ export function Years({ report }: { report: Report }) {
             </div>
           )}
           {windows.uneven && windows.aligned && (
-            <Segmented label="비교할 기간" options={["같은 날짜만", "한 해 전체"]} active={whole ? 1 : 0} onChange={(i) => setWhole(i === 1)} />
+            <Segmented
+              label="비교할 기간"
+              options={["같은 날짜만", "한 해 전체"]}
+              active={whole ? 1 : 0}
+              onChange={(i) => setWhole(i === 1)}
+            />
           )}
         </div>
-        <p className={["text-[0.9375rem] leading-relaxed text-ink-2", all.length > 2 || (windows.uneven && windows.aligned) ? "mt-4" : ""].join(" ")}>
+        <p
+          className={[
+            "text-[0.9375rem] leading-relaxed text-ink-2",
+            all.length > 2 || (windows.uneven && windows.aligned) ? "mt-4" : "",
+          ].join(" ")}
+        >
           {spanOf("before")}과 {spanOf("after")}을 비교합니다.
           {!windows.aligned && " 두 해에 겹치는 날짜가 없어 기록된 기간 전체를 씁니다."}
           {windows.aligned && whole && windows.uneven && " 기간의 길이가 달라 합계는 그대로 견주기 어렵습니다."}
@@ -71,7 +86,11 @@ export function Years({ report }: { report: Report }) {
       </div>
 
       {failed && <Empty>저장된 대화를 불러오지 못했습니다.</Empty>}
-      {!failed && data === null && <p role="status" className="text-ink-3">두 해를 계산하는 중</p>}
+      {!failed && data === null && (
+        <p role="status" className="text-ink-3">
+          두 해를 계산하는 중
+        </p>
+      )}
       {!failed && data !== null && (
         <div className="transition-opacity duration-200" style={{ opacity: current ? 1 : 0.5 }} aria-busy={!current}>
           <Comparison data={data} />

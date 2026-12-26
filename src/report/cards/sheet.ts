@@ -29,7 +29,12 @@ export function coverMonths({ days, dailyTotal }: Days): CoverMonth[] {
     const { year, month, date } = dayIndexToParts(day);
     let last = out[out.length - 1];
     if (last === undefined || last.year !== year || last.month !== month) {
-      last = { year, month, lead: weekdayOf(day - date + 1), levels: new Array<Level>(new Date(year, month, 0).getDate()).fill(undefined) };
+      last = {
+        year,
+        month,
+        lead: weekdayOf(day - date + 1),
+        levels: new Array<Level>(new Date(year, month, 0).getDate()).fill(undefined),
+      };
       out.push(last);
     }
     last.levels[date - 1] = level(dailyTotal[d]);
@@ -58,6 +63,8 @@ export function coverYears({ days, dailyTotal }: Days): Array<{ year: number; mo
   const level = leveller(means.filter((v) => v !== undefined));
   return Array.from({ length: count }, (_, y) => ({
     year: first + y,
-    months: Array.from({ length: 12 }, (_, m) => means.slice((y * 12 + m) * parts, (y * 12 + m + 1) * parts).map(level)),
+    months: Array.from({ length: 12 }, (_, m) =>
+      means.slice((y * 12 + m) * parts, (y * 12 + m + 1) * parts).map(level),
+    ),
   }));
 }

@@ -38,7 +38,11 @@ export function SaveImage({
 
   return (
     <span data-export-hide="true" className="flex items-center gap-2">
-      {state === "failed" && <span role="alert" className="text-sm">저장하지 못했습니다.</span>}
+      {state === "failed" && (
+        <span role="alert" className="text-sm">
+          저장하지 못했습니다.
+        </span>
+      )}
       <button
         type="button"
         onClick={() => void save()}

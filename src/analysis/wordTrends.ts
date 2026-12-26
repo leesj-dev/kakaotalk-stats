@@ -29,7 +29,10 @@ export function wordsOfMonths(
     .sort((a, b) => a[0] - b[0])
     .map(([month, counts]) => ({
       month,
-      words: leaningWords(counts, overall, grandTotal, { min: 5, limit: 4 }).map((w) => ({ ...w, word: label(w.word) })),
+      words: leaningWords(counts, overall, grandTotal, { min: 5, limit: 4 }).map((w) => ({
+        ...w,
+        word: label(w.word),
+      })),
     }))
     .filter((m) => m.words.length > 0);
 }

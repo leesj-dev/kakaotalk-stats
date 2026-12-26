@@ -29,11 +29,7 @@ const labelWidth = (label: string) => (EMOJI.test(label) ? 1.75 : 0.5 + 0.95 * M
  * Built from block elements rather than SVG so the labels are real text —
  * selectable, wrappable, and correct at any zoom.
  */
-export function RankedBars({
-  data,
-  format,
-  large = false,
-}: RankedBarsProps) {
+export function RankedBars({ data, format, large = false }: RankedBarsProps) {
   const ceiling = Math.max(Number.EPSILON, ...data.map((d) => d.value));
   // Reserved beside every bar alike: letting a long bar shrink to fit its own
   // figure would break the proportions between them.
@@ -51,12 +47,21 @@ export function RankedBars({
           className="grid items-center gap-3"
           style={{ gridTemplateColumns: `${labels}rem minmax(0, 1fr)` }}
         >
-          <p className={EMOJI.test(d.label) ? "whitespace-nowrap text-2xl leading-none" : "truncate text-[0.9375rem] font-semibold"}>
+          <p
+            className={
+              EMOJI.test(d.label)
+                ? "whitespace-nowrap text-2xl leading-none"
+                : "truncate text-[0.9375rem] font-semibold"
+            }
+          >
             {d.label}
           </p>
           <div className="flex min-w-0 items-center gap-2.5">
             <div
-              className={["min-w-1 shrink-0", large ? "h-9 rounded-[4px_18px_18px_18px]" : "h-6 rounded-[4px_12px_12px_12px]"].join(" ")}
+              className={[
+                "min-w-1 shrink-0",
+                large ? "h-9 rounded-[4px_18px_18px_18px]" : "h-6 rounded-[4px_12px_12px_12px]",
+              ].join(" ")}
               style={{
                 width: `calc((100% - ${tail}rem) * ${d.value / ceiling})`,
                 background: d.color ?? "var(--c-mark-strong)",

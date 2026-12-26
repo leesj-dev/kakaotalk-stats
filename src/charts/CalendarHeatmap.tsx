@@ -65,7 +65,14 @@ export function CalendarHeatmap({ days, counts }: CalendarHeatmapProps) {
       <div className="flex">
         <svg width={GUTTER} height={height} aria-hidden="true" className="block shrink-0">
           {ROW_LABELS.map((row) => (
-            <text key={row} x={0} y={20 + row * step + cell / 2} fontSize={12} fill="var(--c-ink-3)" dominantBaseline="central">
+            <text
+              key={row}
+              x={0}
+              y={20 + row * step + cell / 2}
+              fontSize={12}
+              fill="var(--c-ink-3)"
+              dominantBaseline="central"
+            >
               {WEEKDAY_LABELS[row]}
             </text>
           ))}
@@ -79,14 +86,7 @@ export function CalendarHeatmap({ days, counts }: CalendarHeatmapProps) {
             className="block"
           >
             {monthTicks.map((tick) => (
-              <text
-                key={tick.x}
-                x={tick.x}
-                y={11}
-                fontSize={12}
-                fill="var(--c-ink-3)"
-                className="tnum"
-              >
+              <text key={tick.x} x={tick.x} y={11} fontSize={12} fill="var(--c-ink-3)" className="tnum">
                 {tick.label}
               </text>
             ))}
@@ -108,10 +108,7 @@ export function CalendarHeatmap({ days, counts }: CalendarHeatmapProps) {
                   onMouseEnter={(e) => {
                     show(
                       e,
-                      <TipRows
-                        heading={formatDay(day)}
-                        rows={[{ label: "대화", value: `${formatCount(value)}개` }]}
-                      />,
+                      <TipRows heading={formatDay(day)} rows={[{ label: "대화", value: `${formatCount(value)}개` }]} />,
                     );
                   }}
                   onMouseLeave={hide}
@@ -125,7 +122,12 @@ export function CalendarHeatmap({ days, counts }: CalendarHeatmapProps) {
       <div className="mt-3 flex items-center justify-end gap-1 text-[0.8125rem] text-ink-3">
         <span className="mr-1">적음</span>
         {[0, 2, 4, 6, 7].map((level) => (
-          <span key={level} aria-hidden="true" className="size-3 rounded-[3px]" style={{ background: `var(--c-seq-${level})` }} />
+          <span
+            key={level}
+            aria-hidden="true"
+            className="size-3 rounded-[3px]"
+            style={{ background: `var(--c-seq-${level})` }}
+          />
         ))}
         <span className="ml-1">많음</span>
       </div>

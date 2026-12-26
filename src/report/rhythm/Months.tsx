@@ -17,7 +17,13 @@ export function Months({ report }: { report: Report }) {
       const at = dayIndexToParts(day);
       if (at.year * 12 + at.month - 1 === month && (peak < 0 || time.dailyTotal[d] > time.dailyTotal[peak])) peak = d;
     });
-    return { month, total, top: bySpeaker.indexOf(Math.max(...bySpeaker)), peak, words: words?.monthly.find((w) => w.month === month)?.words ?? [] };
+    return {
+      month,
+      total,
+      top: bySpeaker.indexOf(Math.max(...bySpeaker)),
+      peak,
+      words: words?.monthly.find((w) => w.month === month)?.words ?? [],
+    };
   });
   const most = Math.max(...rows.map((r) => r.total));
 
@@ -30,9 +36,15 @@ export function Months({ report }: { report: Report }) {
             <DataRow
               key={r.month}
               cells={[
-                <span key="month" className="whitespace-nowrap font-semibold">{formatPeriod("month", r.month)}</span>,
+                <span key="month" className="whitespace-nowrap font-semibold">
+                  {formatPeriod("month", r.month)}
+                </span>,
                 <span key="total" className="flex items-center justify-end gap-2.5 whitespace-nowrap">
-                  <span aria-hidden="true" className="hidden h-2.5 rounded-[2px_5px_5px_5px] bg-mark-strong sm:block" style={{ width: `${(r.total / most) * 5}rem` }} />
+                  <span
+                    aria-hidden="true"
+                    className="hidden h-2.5 rounded-[2px_5px_5px_5px] bg-mark-strong sm:block"
+                    style={{ width: `${(r.total / most) * 5}rem` }}
+                  />
                   {formatCount(r.total)}개
                 </span>,
                 `${report.speakers[r.top]} ${formatPercent(time.monthlyBySpeaker[time.months.indexOf(r.month) * S + r.top] / r.total)}`,

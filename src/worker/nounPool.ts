@@ -56,11 +56,11 @@ export function openNounPool(messages: number): NounPool | null {
   try {
     for (let c = 0; c < cores; c++) {
       const worker = new Worker(new URL("./nouns.worker.ts", import.meta.url), { type: "module" });
-      worker.onerror = (event) => {
+      worker.addEventListener("error", (event) => {
         event.preventDefault(); // handled here; the page need not hear of it
         fail(new Error("noun worker failed"));
-      };
-      worker.onmessageerror = () => fail(new Error("noun worker sent something unreadable"));
+      });
+      worker.addEventListener("messageerror", () => fail(new Error("noun worker sent something unreadable")));
       workers.push(worker);
       const remote = Comlink.wrap<NounsApi>(worker);
       const loaded = remote.load();

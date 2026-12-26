@@ -69,7 +69,8 @@ export function TrendLines({
   const ticks = scale === "log" ? [lo, Math.sqrt(lo * hi), hi] : linearTicks;
 
   const tickLabels = ticks.map(formatTick ?? format);
-  const padLeft = 16 + Math.max(...tickLabels.map((t) => [...t].reduce((w, c) => w + (/[가-힣]/.test(c) ? 12.5 : 7.5), 0)));
+  const padLeft =
+    16 + Math.max(...tickLabels.map((t) => [...t].reduce((w, c) => w + (/[가-힣]/.test(c) ? 12.5 : 7.5), 0)));
 
   const labelled = width >= LABEL_FROM && series.length <= 6;
   const padRight = labelled ? 30 + 13 * Math.min(6, Math.max(...series.map((s) => s.label.length))) : 6;
@@ -79,7 +80,8 @@ export function TrendLines({
 
   const xOf = (p: number) => padLeft + (p + 0.5) * slot;
   const yOf = (v: number) => {
-    const t = scale === "log" ? Math.log(Math.max(v, lo) / lo) / Math.log(hi / lo) : v / linearTicks[linearTicks.length - 1];
+    const t =
+      scale === "log" ? Math.log(Math.max(v, lo) / lo) / Math.log(hi / lo) : v / linearTicks[linearTicks.length - 1];
     return PAD_TOP + plotH - t * plotH;
   };
 
@@ -94,7 +96,8 @@ export function TrendLines({
   ends.forEach((e, i) => {
     if (i > 0) e.y = Math.max(e.y, ends[i - 1].y + LABEL_GAP);
   });
-  for (let i = ends.length - 1, floor = PAD_TOP + plotH; i >= 0; i--, floor -= LABEL_GAP) ends[i].y = Math.min(ends[i].y, floor);
+  for (let i = ends.length - 1, floor = PAD_TOP + plotH; i >= 0; i--, floor -= LABEL_GAP)
+    ends[i].y = Math.min(ends[i].y, floor);
 
   const point = (e: React.PointerEvent) => {
     const box = ref.current?.getBoundingClientRect();
@@ -128,7 +131,15 @@ export function TrendLines({
               y2={yOf(t)}
               stroke={i === 0 ? "var(--c-axis)" : "var(--c-grid)"}
             />
-            <text x={padLeft - 10} y={yOf(t)} fontSize={13} fill="var(--c-ink-3)" textAnchor="end" dominantBaseline="middle" className="tnum">
+            <text
+              x={padLeft - 10}
+              y={yOf(t)}
+              fontSize={13}
+              fill="var(--c-ink-3)"
+              textAnchor="end"
+              dominantBaseline="middle"
+              className="tnum"
+            >
               {tickLabels[i]}
             </text>
           </g>
@@ -167,12 +178,26 @@ export function TrendLines({
                           fill={`url(#${gradient})`}
                         />
                       )}
-                      <path d={monotonePath(points)} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                      <path
+                        d={monotonePath(points)}
+                        fill="none"
+                        stroke={s.color}
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </g>
                   ),
                 )}
                 {hover >= 0 && Number.isFinite(s.values[hover]) && (
-                  <circle cx={xOf(hover)} cy={yOf(s.values[hover])} r={5} fill={s.color} stroke="var(--c-paper)" strokeWidth={2} />
+                  <circle
+                    cx={xOf(hover)}
+                    cy={yOf(s.values[hover])}
+                    r={5}
+                    fill={s.color}
+                    stroke="var(--c-paper)"
+                    strokeWidth={2}
+                  />
                 )}
               </g>
             );

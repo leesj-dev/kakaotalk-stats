@@ -17,7 +17,9 @@ export function Influence({ report }: { report: Report }) {
     const key = `${a.from} ${a.to}`;
     pairs.set(key, [...(pairs.get(key) ?? []), a]);
   }
-  const shown = [...pairs.values()].sort((a, b) => b.length - a.length || b[0].score - a[0].score).slice(0, PAIRS_SHOWN);
+  const shown = [...pairs.values()]
+    .sort((a, b) => b.length - a.length || b[0].score - a[0].score)
+    .slice(0, PAIRS_SHOWN);
 
   return (
     <Figure
@@ -42,7 +44,9 @@ export function Influence({ report }: { report: Report }) {
                       </li>
                     ))}
                   </ul>
-                  {words.length > WORDS_SHOWN && <p className="mt-2 text-sm text-ink-3">그 외 {words.length - WORDS_SHOWN}개</p>}
+                  {words.length > WORDS_SHOWN && (
+                    <p className="mt-2 text-sm text-ink-3">그 외 {words.length - WORDS_SHOWN}개</p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -52,11 +56,20 @@ export function Influence({ report }: { report: Report }) {
           id: "table",
           label: "표",
           render: () => (
-            <DataTable head={["말", "먼저 쓴 사람", "그때까지 쓴 횟수", "나중에 쓴 사람", "쓰기 시작한 날", "그 뒤로 쓴 횟수"]}>
+            <DataTable
+              head={["말", "먼저 쓴 사람", "그때까지 쓴 횟수", "나중에 쓴 사람", "쓰기 시작한 날", "그 뒤로 쓴 횟수"]}
+            >
               {adoptions.map((a) => (
                 <DataRow
                   key={`${a.word} ${a.to}`}
-                  cells={[a.word, nameOf(a.from), `${formatCount(a.heard)}번`, nameOf(a.to), formatLongDay(dayIndex(a.ts)), `${formatCount(a.uses)}번`]}
+                  cells={[
+                    a.word,
+                    nameOf(a.from),
+                    `${formatCount(a.heard)}번`,
+                    nameOf(a.to),
+                    formatLongDay(dayIndex(a.ts)),
+                    `${formatCount(a.uses)}번`,
+                  ]}
                 />
               ))}
             </DataTable>

@@ -1,39 +1,103 @@
 <!doctype html>
 <html lang="ko">
-<meta charset="UTF-8" />
-<link rel="stylesheet" href="../public/fonts/wanted-sans/WantedSansVariable.css" />
-<style>
-  /* Messengers crop the sides or the top and bottom, so nothing sits near an edge. */
-  * { box-sizing: border-box; margin: 0; }
-  body {
-    width: 1200px; height: 630px; padding: 0 88px; background: #fff; color: #191c20;
-    font-family: "Wanted Sans Variable"; word-break: keep-all; -webkit-font-smoothing: antialiased;
-    display: grid; grid-template-columns: 1fr 468px; align-items: center; column-gap: 56px;
-  }
-  img { width: 84px; display: block; margin-bottom: 34px; }
-  h1 { font-size: 124px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.14; }
-  p { margin-top: 28px; font-size: 31px; line-height: 1.45; color: #454c54; }
-  .chat { display: flex; flex-direction: column; gap: 18px; font-size: 31px; }
-  .chat div { padding: 20px 30px; background: #f1f3f5; border-radius: 8px 34px 34px 34px; align-self: flex-start; }
-  .chat .now { align-self: stretch; margin-top: 8px; padding: 30px 34px 32px; background: #ffe14d; border-radius: 44px 44px 8px 44px; }
-  .now strong { display: block; font-size: 66px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
-  .bars { display: flex; align-items: flex-end; gap: 8px; height: 118px; margin-top: 22px; }
-  .bars i { flex: 1; border-radius: 6px 6px 0 0; background: #8a6d00; }
-  b { font-weight: 800; }
-</style>
-<body>
-  <div>
-    <img src="../public/favicon.svg" alt="" />
-    <h1>톡결산</h1>
-    <p>카카오톡 대화 분석<br />유행어, 시간대, 답장 속도, 관계</p>
-  </div>
-  <div class="chat">
-    <div>오늘 휴강이래 <b>야르</b></div>
-    <div>치킨도 도착 <b>야르</b></div>
-    <div class="now">
-      <strong>야르</strong>
-      <span class="bars"><i style="height:6%"></i><i style="height:10%"></i><i style="height:8%"></i><i style="height:22%"></i><i style="height:38%"></i><i style="height:64%"></i><i style="height:100%"></i><i style="height:86%"></i><i style="height:92%"></i></span>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="../public/fonts/wanted-sans/WantedSansVariable.css" />
+  <style>
+    /* Messengers crop the sides or the top and bottom, so nothing sits near an edge. */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    body {
+      width: 1200px;
+      height: 630px;
+      padding: 0 88px;
+      background: #fff;
+      color: #191c20;
+      font-family: "Wanted Sans Variable";
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      grid-template-columns: 1fr 468px;
+      align-items: center;
+      column-gap: 56px;
+    }
+    img {
+      width: 84px;
+      display: block;
+      margin-bottom: 34px;
+    }
+    h1 {
+      font-size: 124px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.14;
+    }
+    p {
+      margin-top: 28px;
+      font-size: 31px;
+      line-height: 1.45;
+      color: #454c54;
+    }
+    .chat {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      font-size: 31px;
+    }
+    .chat div {
+      padding: 20px 30px;
+      background: #f1f3f5;
+      border-radius: 8px 34px 34px 34px;
+      align-self: flex-start;
+    }
+    .chat .now {
+      align-self: stretch;
+      margin-top: 8px;
+      padding: 30px 34px 32px;
+      background: #ffe14d;
+      border-radius: 44px 44px 8px 44px;
+    }
+    .now strong {
+      display: block;
+      font-size: 66px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+    .bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 118px;
+      margin-top: 22px;
+    }
+    .bars i {
+      flex: 1;
+      border-radius: 6px 6px 0 0;
+      background: #8a6d00;
+    }
+    b {
+      font-weight: 800;
+    }
+  </style>
+  <body>
+    <div>
+      <img src="../public/favicon.svg" alt="" />
+      <h1>톡결산</h1>
+      <p>카카오톡 대화 분석<br />유행어, 시간대, 답장 속도, 관계</p>
     </div>
-  </div>
-</body>
+    <div class="chat">
+      <div>오늘 휴강이래 <b>야르</b></div>
+      <div>치킨도 도착 <b>야르</b></div>
+      <div class="now">
+        <strong>야르</strong>
+        <span class="bars"
+          ><i style="height: 6%"></i><i style="height: 10%"></i><i style="height: 8%"></i><i style="height: 22%"></i
+          ><i style="height: 38%"></i><i style="height: 64%"></i><i style="height: 100%"></i><i style="height: 86%"></i
+          ><i style="height: 92%"></i
+        ></span>
+      </div>
+    </div>
+  </body>
 </html>

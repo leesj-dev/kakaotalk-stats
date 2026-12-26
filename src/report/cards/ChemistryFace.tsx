@@ -101,7 +101,8 @@ function BestPairs({ report, tone }: FaceProps) {
 
       {fastest !== null && (
         <p className="border-t-2 border-[#e2e5e9] pt-5 text-[23px] leading-snug">
-          답장이 가장 빠른 사람은 <strong className="font-extrabold">{report.speakers[fastest]}</strong>, 1분 안에 답한 비율 {formatPercent(traits[fastest].replyWithin1min)}
+          답장이 가장 빠른 사람은 <strong className="font-extrabold">{report.speakers[fastest]}</strong>, 1분 안에 답한
+          비율 {formatPercent(traits[fastest].replyWithin1min)}
           {replies.medianResolvable && `, 중앙값 ${formatReplyTime(traits[fastest].replyMedian, replies.resolutionMs)}`}
         </p>
       )}

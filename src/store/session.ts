@@ -156,14 +156,14 @@ export const useSession = create<SessionState>((set, get) => ({
 
       // Parse first and stop: the reader gets to drop bots before the expensive
       // half of the pipeline runs.
-      const prepared = await worker.prepare({ files: payload, roomId, into }, (update) =>
-        set({ busy: update }),
-      );
+      const prepared = await worker.prepare({ files: payload, roomId, into }, (update) => set({ busy: update }));
 
       // The people left out of a saved room stay left out; only newcomers are guessed at.
       const known = prepared.update?.knownSpeakers ?? 0;
       const left = new Set(into === undefined ? [] : excludedOf(get(), into));
-      const excluded = prepared.speakers.filter((s) => (s.index < known ? left.has(s.index) : s.looksLikeBot)).map((s) => s.index);
+      const excluded = prepared.speakers
+        .filter((s) => (s.index < known ? left.has(s.index) : s.looksLikeBot))
+        .map((s) => s.index);
 
       set({ pending: { ...prepared, excluded }, screen: "speakers", busy: null, warning: prepared.warning });
     } catch (error) {
@@ -177,9 +177,7 @@ export const useSession = create<SessionState>((set, get) => ({
 
     set({ busy: { stage: "분석 시작", done: 0, total: 1 }, error: null });
     try {
-      const result = await worker.run(pending.roomId, excluded, roomName, (update) =>
-        set({ busy: update }),
-      );
+      const result = await worker.run(pending.roomId, excluded, roomName, (update) => set({ busy: update }));
       if (get().pending !== pending) {
         // Called off just after it was saved: it is in the list, but not opened.
         await get().init();
@@ -230,9 +228,7 @@ export const useSession = create<SessionState>((set, get) => ({
     }
     set({ busy: { stage: "불러오는 중", done: 0, total: 1 }, error: null, refreshing: false });
     try {
-      const report = await worker.openRoom(roomId, excludedOf(get(), roomId), (update) =>
-        set({ busy: update }),
-      );
+      const report = await worker.openRoom(roomId, excludedOf(get(), roomId), (update) => set({ busy: update }));
       set((state) => ({
         activeRoomId: roomId,
         report,
@@ -318,7 +314,9 @@ export const useSession = create<SessionState>((set, get) => ({
           rooms: state.rooms.map((r) => (r.roomId === roomId ? { ...r, excluded, unsaved: r.unsaved && !saved } : r)),
           // The reader left this room and came back to it before this was done.
           report: request !== shownBy && heading === null && state.activeRoomId === roomId ? whole : state.report,
-          warning: saved ? state.warning : "바꾼 대화자 설정을 브라우저에 저장하지 못했습니다. 다음에 열면 이전 설정으로 돌아갑니다.",
+          warning: saved
+            ? state.warning
+            : "바꾼 대화자 설정을 브라우저에 저장하지 못했습니다. 다음에 열면 이전 설정으로 돌아갑니다.",
         }));
       }
       if (request === shownBy) {
@@ -368,7 +366,15 @@ export const useSession = create<SessionState>((set, get) => ({
     shownBy++;
     await worker.deleteEverything();
     comparisons.clear();
-    set({ refreshing: false, rooms: [], reports: {}, yearly: null, activeRoomId: null, report: null, screen: "upload" });
+    set({
+      refreshing: false,
+      rooms: [],
+      reports: {},
+      yearly: null,
+      activeRoomId: null,
+      report: null,
+      screen: "upload",
+    });
   },
 
   goto(screen) {

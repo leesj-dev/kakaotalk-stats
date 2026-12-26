@@ -121,7 +121,16 @@ export function analyzeInfluence(view: View, speakerCount: number, tokenizer: To
       // A trip or an exam is taken up by everybody too, and an everyday word is
       // nobody's to lend. What is left is slang, spellings and coinages.
       if (tokenizer.lexicon(word) !== "new") break;
-      found.push({ word, from, to, ts, heard, uses: taken.length, score: Math.log(expected) * Math.sqrt(taken.length), first });
+      found.push({
+        word,
+        from,
+        to,
+        ts,
+        heard,
+        uses: taken.length,
+        score: Math.log(expected) * Math.sqrt(taken.length),
+        first,
+      });
     }
   }
 

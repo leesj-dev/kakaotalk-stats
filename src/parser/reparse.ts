@@ -65,7 +65,8 @@ export function replaceCorpus(base: Corpus, results: ParseResult[]): Replaced | 
   const covered = ({ ts }: { ts: number }) => {
     const known = hasSeconds(base.format) || ts % 60_000 !== 0;
     return spans.some(({ from, to, exact }) =>
-      exact && known ? ts >= from && ts <= to : minute(ts) >= minute(from) && minute(ts) <= minute(to));
+      exact && known ? ts >= from && ts <= to : minute(ts) >= minute(from) && minute(ts) <= minute(to),
+    );
   };
   const outside = all.filter((msg) => !covered(msg));
   const replaced = all.length - outside.length;

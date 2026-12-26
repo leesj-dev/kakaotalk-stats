@@ -33,8 +33,14 @@ describe.skipIf(!existsSync(GOLDEN))("end-to-end on 310k messages", () => {
         `  tokenizer ${(t2 - t1).toFixed(0)}ms  (${tokenizer.mode})`,
         `  analyse  ${(t3 - t2).toFixed(0)}ms`,
         `  total    ${(t3 - t0).toFixed(0)}ms`,
-        `  top words: ${report.words!.top.slice(0, 12).map((w) => w.word).join(", ")}`,
-        `  distinctive[0]: ${report.words!.distinctive[0].slice(0, 6).map((w) => w.word).join(", ")}`,
+        `  top words: ${report
+          .words!.top.slice(0, 12)
+          .map((w) => w.word)
+          .join(", ")}`,
+        `  distinctive[0]: ${report
+          .words!.distinctive[0].slice(0, 6)
+          .map((w) => w.word)
+          .join(", ")}`,
         `  titles: ${report.titles.map((t) => `${t.label}=${report.speakers[t.speaker]}`).join(" ")}`,
         `  reply median: ${report.replies.overallMedian}ms over ${report.replies.events} events`,
       ].join("\n"),

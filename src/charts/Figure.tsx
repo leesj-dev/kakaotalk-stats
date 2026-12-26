@@ -56,12 +56,12 @@ export function Figure({ title, note, legend, legendSelection, views, aside, chi
             <SaveImage target={root} title={title} className="text-ink-3 hover:bg-paper-deep hover:text-ink" />
           </div>
         </div>
-        {(current?.note ?? note) !== undefined && <p className="mt-1.5 text-sm leading-relaxed text-ink-3">{current?.note ?? note}</p>}
+        {(current?.note ?? note) !== undefined && (
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-3">{current?.note ?? note}</p>
+        )}
       </figcaption>
 
-      {legend !== undefined && legend.length >= 2 && (
-        <Legend items={legend} selection={legendSelection} />
-      )}
+      {legend !== undefined && legend.length >= 2 && <Legend items={legend} selection={legendSelection} />}
 
       <div>{current !== null ? current.render() : children}</div>
     </figure>

@@ -39,13 +39,18 @@ export function PairedBars({
         <span className="sr-only">{names[late ? 1 : 0]}</span>
         <div
           aria-hidden="true"
-          className={["min-w-1 shrink-0", late ? "h-5 rounded-[4px_10px_10px_10px]" : "h-2.5 rounded-[3px_5px_5px_5px]"].join(" ")}
+          className={[
+            "min-w-1 shrink-0",
+            late ? "h-5 rounded-[4px_10px_10px_10px]" : "h-2.5 rounded-[3px_5px_5px_5px]",
+          ].join(" ")}
           style={{
             width: `calc((100% - ${tail}rem) * ${Number.isFinite(v) ? v / ceiling : 0})`,
             background: late ? color : `color-mix(in oklab, ${color} 38%, var(--c-paper))`,
           }}
         />
-        <span className={["tnum shrink-0 whitespace-nowrap text-sm", late ? "font-semibold" : "text-ink-3"].join(" ")}>{format(v)}</span>
+        <span className={["tnum shrink-0 whitespace-nowrap text-sm", late ? "font-semibold" : "text-ink-3"].join(" ")}>
+          {format(v)}
+        </span>
       </div>
     );
   };

@@ -61,7 +61,8 @@ const withoutEmails = (text: string) =>
   text.includes("@") ? text.replace(MAYBE_EMAIL, (run) => (run.includes("@") ? " " : run)) : text;
 const WEB_PREFIX = /\[Web발신\]/g;
 /** `(하트)`, `(굿)` … KakaoTalk's built-in emoticons, exported as their names. */
-export const TEXT_EMOTICON = /\((?:하트|하하|우와|심각|힘듦|흑흑|아잉|찡긋|뿌듯|깜짝|빠직|짜증|제발|씨익|신나|헉|열받아|흥|감동|뽀뽀|멘붕|정색|쑥스|꺄아|좋아|굿|훌쩍|허걱|부르르|푸하하|발그레|수줍|컴온|졸려|미소|윙크|방긋|반함|눈물|절규|크크|메롱|잘자|잘난척|헤롱|놀람|아픔|당황|풍선껌|버럭|부끄|궁금|흡족|깜찍|으으|민망|곤란|잠|행복|안도|우웩|외계인|외계인녀|공포|근심|악마|썩소|쳇|야호|좌절|삐침|실망|별|브이|오케이|최고|최악|그만|땀|알약|밥|커피|맥주|소주|와인|치킨|축하|음표|선물|케익|촛불|컵케익a|컵케익b|해|구름|비|눈|똥|근조|딸기|호박|입술|야옹|돈|담배|축구|야구|농구|당구|골프|카톡|꽃|총|크리스마스|콜)\)/g;
+export const TEXT_EMOTICON =
+  /\((?:하트|하하|우와|심각|힘듦|흑흑|아잉|찡긋|뿌듯|깜짝|빠직|짜증|제발|씨익|신나|헉|열받아|흥|감동|뽀뽀|멘붕|정색|쑥스|꺄아|좋아|굿|훌쩍|허걱|부르르|푸하하|발그레|수줍|컴온|졸려|미소|윙크|방긋|반함|눈물|절규|크크|메롱|잘자|잘난척|헤롱|놀람|아픔|당황|풍선껌|버럭|부끄|궁금|흡족|깜찍|으으|민망|곤란|잠|행복|안도|우웩|외계인|외계인녀|공포|근심|악마|썩소|쳇|야호|좌절|삐침|실망|별|브이|오케이|최고|최악|그만|땀|알약|밥|커피|맥주|소주|와인|치킨|축하|음표|선물|케익|촛불|컵케익a|컵케익b|해|구름|비|눈|똥|근조|딸기|호박|입술|야옹|돈|담배|축구|야구|농구|당구|골프|카톡|꽃|총|크리스마스|콜)\)/g;
 /** Standalone jamo runs: ㅋㅋㅋ, ㅎㅎ, ㅠㅠ, ㅇㅇ, ㄱㅅ … */
 const JAMO_RUN = /[ㄱ-ㆎ]+/g;
 const NUMERIC = /^[\d.,%]+$/;
@@ -135,11 +136,7 @@ class CachingTokenizer implements Tokenizer {
   private learned: ReadonlyMap<string, "noun" | "new"> = new Map();
   readonly breaksNoun?: (word: string, evidence: NounEvidence) => boolean;
 
-  constructor(
-    mode: TokenizerMode,
-    extract: (normalized: string) => string[],
-    hooks: AnalyserHooks = {},
-  ) {
+  constructor(mode: TokenizerMode, extract: (normalized: string) => string[], hooks: AnalyserHooks = {}) {
     this.mode = mode;
     this.extract = extract;
     this.hooks = hooks;
@@ -259,8 +256,7 @@ export async function createTokenizer(): Promise<Tokenizer> {
     const keepWhole = () => garu.addUserWords(ALWAYS_WHOLE.map((surface) => ({ surface, pos: "NNG" as const })));
     // `analyze` is typed as returning N-best results when topN > 1; we never
     // pass topN, so the single-result branch is the only one reachable.
-    const analyze = (text: string) =>
-      garu.analyze(text) as { tokens: Morpheme[]; score: number };
+    const analyze = (text: string) => garu.analyze(text) as { tokens: Morpheme[]; score: number };
 
     /**
      * `buzz.ts` ranks written forms, and an ending that caught on is one of
@@ -292,7 +288,8 @@ export async function createTokenizer(): Promise<Tokenizer> {
         for (const token of analyze(normalized).tokens) {
           // Teaching 대부분 does not stop 대 + 부분, however high its weight.
           const whole = half + token.text;
-          const joins = whole !== token.text && (taught.has(whole) || ALWAYS_WHOLE.includes(whole)) && normalized.includes(whole);
+          const joins =
+            whole !== token.text && (taught.has(whole) || ALWAYS_WHOLE.includes(whole)) && normalized.includes(whole);
           half = token.pos === "XPN" || NOUN.test(token.pos) ? token.text : "";
           if (joins) {
             if (counted) out.pop();
@@ -301,7 +298,9 @@ export async function createTokenizer(): Promise<Tokenizer> {
             half = "";
             continue;
           }
-          const counts = NOUN.test(token.pos) ? !isPredicate(token.text) : token.pos === "SL" || DAY_WORDS.has(token.text) || taught.has(token.text);
+          const counts = NOUN.test(token.pos)
+            ? !isPredicate(token.text)
+            : token.pos === "SL" || DAY_WORDS.has(token.text) || taught.has(token.text);
           counted = counts;
           if (counts) out.push(token.text);
         }
@@ -314,9 +313,7 @@ export async function createTokenizer(): Promise<Tokenizer> {
           const tokens = word.split(" ").flatMap((part) => analyze(part).tokens);
           const content = tokens.filter((t) => CONTENT.test(t.pos));
           if (content.every((t) => NOUN.test(t.pos))) {
-            return content.length > 0 && content.every((t) => t.text.length > 1 && known(t.text))
-              ? "noun"
-              : "new";
+            return content.length > 0 && content.every((t) => t.text.length > 1 && known(t.text)) ? "noun" : "new";
           }
           // 갓생 comes back as an adverb plus a noun suffix, which no real word is.
           return content.length <= 1 && !tokens.some((t) => t.pos === "XSN") ? "ordinary" : "new";
@@ -324,13 +321,16 @@ export async function createTokenizer(): Promise<Tokenizer> {
         breaksNoun(word, evidence) {
           const { tokens, score } = analyze(word);
           // A guess in isolation may be cut differently inside a sentence.
-          if (tokens.length === 1) return NOUN.test(tokens[0].pos) ? score >= UNKNOWN_COST : /^V[VA]$/.test(tokens[0].pos);
+          if (tokens.length === 1)
+            return NOUN.test(tokens[0].pos) ? score >= UNKNOWN_COST : /^V[VA]$/.test(tokens[0].pos);
           if (/[들적님씨째]$/.test(word)) return false;
           // 호무란 as 호무라 + ㄴ: no particle is a bare consonant after a noun like this.
           if (tokens.length === 2 && NOUN.test(tokens[0].pos) && tokens[1].text === "ㄴ") return true;
           // 적확하다 is 적(suffix) + 확(adverb) to the analyser. 좋아하다 and 체포당하다 are verbs through and through.
-          if (evidence === "root") return !word.endsWith("당") && !tokens.some((t) => /^(?:V|E|J|NP|NR|IC)/.test(t.pos));
-          if (evidence === "certain") return !/^(?:NP|NR|NNB|MM|SN)$/.test(tokens[0].pos) && !tokens.some((t) => /^(?:J|ET|EC|EP)/.test(t.pos));
+          if (evidence === "root")
+            return !word.endsWith("당") && !tokens.some((t) => /^(?:V|E|J|NP|NR|IC)/.test(t.pos));
+          if (evidence === "certain")
+            return !/^(?:NP|NR|NNB|MM|SN)$/.test(tokens[0].pos) && !tokens.some((t) => /^(?:J|ET|EC|EP)/.test(t.pos));
           return tokens.every((t) => /^(?:NN|XPN|XSN|XR)/.test(t.pos)) && tokens.some((t) => /^NN[GP]/.test(t.pos));
         },
         learn(words) {

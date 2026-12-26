@@ -9,7 +9,9 @@ export function ClockFace({ report, tone }: FaceProps) {
   const max = Math.max(1, ...time.byHour);
   const total = Math.max(1, sum(time.byHour));
   const share = (from: number, to: number) => sum(time.byHour.subarray(from, to)) / total;
-  const averages = WEEKDAY_LABELS.map((_, d) => (time.weekdayOccurrences[d] === 0 ? 0 : time.byWeekday[d] / time.weekdayOccurrences[d]));
+  const averages = WEEKDAY_LABELS.map((_, d) =>
+    time.weekdayOccurrences[d] === 0 ? 0 : time.byWeekday[d] / time.weekdayOccurrences[d],
+  );
   const topDay = averages.indexOf(Math.max(...averages));
 
   const C = INNER / 2;
@@ -31,13 +33,23 @@ export function ClockFace({ report, tone }: FaceProps) {
         {Array.from(time.byHour, (v, h) => (
           <g key={h}>
             <path d={wedge(h, OUT)} fill="#262a2f" />
-            <path d={wedge(h, IN + Math.max(3, (v / max) * (OUT - IN)))} fill={h === time.busiestHour ? "#ffe14d" : "#a5acb4"} />
+            <path
+              d={wedge(h, IN + Math.max(3, (v / max) * (OUT - IN)))}
+              fill={h === time.busiestHour ? "#ffe14d" : "#a5acb4"}
+            />
           </g>
         ))}
         {[0, 6, 12, 18].map((h) => {
           const a = ((h * 15 - 90) * Math.PI) / 180;
           return (
-            <text key={h} x={C + (OUT + 15) * Math.cos(a)} y={C + (OUT + 15) * Math.sin(a) + 7} textAnchor="middle" fontSize="19" fill="#c3c8ce">
+            <text
+              key={h}
+              x={C + (OUT + 15) * Math.cos(a)}
+              y={C + (OUT + 15) * Math.sin(a) + 7}
+              textAnchor="middle"
+              fontSize="19"
+              fill="#c3c8ce"
+            >
               {h}
             </text>
           );

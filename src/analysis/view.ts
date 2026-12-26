@@ -86,11 +86,7 @@ export function lowerBound(sorted: ArrayLike<number>, n: number, value: number):
   return lo;
 }
 
-export function buildView(
-  corpus: Corpus,
-  range: Range,
-  excluded: ReadonlySet<number> = new Set(),
-): View {
+export function buildView(corpus: Corpus, range: Range, excluded: ReadonlySet<number> = new Set()): View {
   const start = lowerBound(corpus.ts, corpus.n, range.from);
   const end = lowerBound(corpus.ts, corpus.n, range.to + 1);
 
