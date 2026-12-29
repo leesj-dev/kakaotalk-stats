@@ -101,13 +101,34 @@ export function analyzeClusters(view: View, sessions: Sessions, tokenizer: NounR
     for (const w of merged) groupOf.set(w, merged);
   }
 
+  // Groups are disjoint and each id occurs once per stretch. Count a
+  // stretch on the second distinct member, even if more members follow.
+  const groups = [...new Set(groupOf.values())];
+  if (!groups.length) return [];
+  const membership = new Int32Array(V).fill(-1);
+  groups.forEach((group, g) => {
+    for (const id of group) membership[id] = g;
+  });
+  const totals = new Uint32Array(groups.length);
+  const lastSeen = new Int32Array(groups.length).fill(-1);
+  const counted = new Int32Array(groups.length).fill(-1);
+  for (let s = 0; s < present.length; s++) {
+    for (const id of present[s]) {
+      const g = membership[id];
+      if (g < 0 || counted[g] === s) continue;
+      if (lastSeen[g] === s) {
+        totals[g]++;
+        counted[g] = s;
+      }
+      lastSeen[g] = s;
+    }
+  }
+
   const { display } = foldCounts(raw);
-  return [...new Set(groupOf.values())]
-    .map((group) => {
-      const has = new Set(group);
-      const together = present.filter((ids) => ids.filter((id) => has.has(id)).length >= 2).length;
+  return groups
+    .map((group, g) => {
       const words = [...group].sort((a, b) => a - b).map((id) => display.get(vocabulary[id][0]) ?? vocabulary[id][0]);
-      return { words, together };
+      return { words, together: totals[g] };
     })
     .sort((a, b) => b.together * Math.sqrt(b.words.length) - a.together * Math.sqrt(a.words.length))
     .slice(0, SHOWN);
