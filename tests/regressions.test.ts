@@ -205,7 +205,11 @@ describe("words together", () => {
     const { clusters } = buildReport(roomOf(lines), { tokenizer });
     tokenizer.release();
     const groups = clusters.map((c) => [...c.words].sort().join());
-    for (const t of topics) expect(groups).toContain([...t].sort().join());
+    for (const t of topics) {
+      const index = groups.indexOf([...t].sort().join());
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(clusters[index].together).toBe(15);
+    }
   });
 });
 

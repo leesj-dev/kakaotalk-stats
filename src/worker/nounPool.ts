@@ -1,8 +1,8 @@
 import * as Comlink from "comlink";
 import type { NounsApi } from "./nouns.worker";
 
-/** Below this, starting the workers costs more than it saves. */
-const WORTH_IT = 2_000;
+/** Different texts below which starting the workers costs more than it saves. */
+export const WORTH_IT = 2_000;
 /** Characters in a batch: the analyser's time goes by length, not by message. */
 const BATCH = 6_000;
 
@@ -34,11 +34,11 @@ interface NounPool {
 /**
  * Analysers for reading many messages at once, on as many cores as the device
  * has to spare. They load their models from here on, while the caller is still
- * finding out what to teach them. Null when `messages` are too few to be worth it.
+ * finding out what to teach them. Null when `texts` are too few to be worth it.
  */
-export function openNounPool(messages: number): NounPool | null {
+export function openNounPool(texts: number): NounPool | null {
   const cores = workerCount();
-  if (messages < WORTH_IT || cores < 2 || typeof Worker === "undefined") return null;
+  if (texts < WORTH_IT || cores < 2 || typeof Worker === "undefined") return null;
 
   const workers: Worker[] = [];
   const remotes: Array<{ remote: Comlink.Remote<NounsApi>; loaded: Promise<void> }> = [];
