@@ -39,12 +39,14 @@ export async function analyze(
   if (morph) {
     progress?.({ stage: STAGE_BUZZ, done: 0, total: 1 });
     const view = buildView(corpus, range ?? fullRange(corpus), roster.excluded);
-    // A room read before has few holes left, if any; that is only known afterwards.
-    let pool = hasNouns(corpus) ? null : openNounPool(view.idx.length);
+    // Start models during dictionary discovery only for enough distinct texts.
+    // Existing indexes need dictionary invalidation before we know the gaps.
+    const fresh = hasNouns(corpus) ? undefined : unreadTexts(view);
+    let pool = fresh ? openNounPool(fresh.size) : null;
     try {
       const index = roomNouns(corpus, tokenizer, roster.excluded);
-      const unread = unreadTexts(view, index);
-      pool ??= openNounPool(unread.size);
+      const unread = fresh ?? unreadTexts(view, index);
+      if (!fresh) pool = openNounPool(unread.size);
       const reading = pool?.read(
         [...unread.keys()],
         index.words,

@@ -94,10 +94,10 @@ export function indexedNouns(index: NounIndex, tokenizer: Tokenizer): NounReader
 }
 
 /** The messages of a view nobody has read yet, by text: a chat repeats itself. */
-export function unreadTexts(view: View, index: NounIndex): Map<string, number[]> {
+export function unreadTexts(view: View, index?: NounIndex): Map<string, number[]> {
   const out = new Map<string, number[]>();
   for (const i of view.idx) {
-    if (index.lists[i] !== undefined || isMedia(view.corpus.kind[i])) continue;
+    if (index?.lists[i] !== undefined || isMedia(view.corpus.kind[i])) continue;
     const text = messageText(view.corpus, i);
     const at = out.get(text);
     if (at === undefined) out.set(text, [i]);
@@ -114,7 +114,10 @@ export function packNouns(corpus: Corpus): PackedNouns | null {
   const idOf = new Map<string, number>();
   const known = new Uint8Array(corpus.n);
   const offsets = new Uint32Array(corpus.n + 1);
-  const ids: number[] = [];
+  let count = 0;
+  for (const list of index.lists) count += list?.length ?? 0;
+  const ids = new Uint32Array(count);
+  let next = 0;
   for (let i = 0; i < corpus.n; i++) {
     const list = index.lists[i];
     if (list !== undefined) {
@@ -122,10 +125,10 @@ export function packNouns(corpus: Corpus): PackedNouns | null {
       for (const noun of list) {
         let id = idOf.get(noun);
         if (id === undefined) idOf.set(noun, (id = idOf.size));
-        ids.push(id);
+        ids[next++] = id;
       }
     }
-    offsets[i + 1] = ids.length;
+    offsets[i + 1] = next;
   }
   return {
     words: index.words,
@@ -133,7 +136,7 @@ export function packNouns(corpus: Corpus): PackedNouns | null {
     vocabulary: [...idOf.keys()],
     known,
     offsets,
-    ids: Uint32Array.from(ids),
+    ids,
   };
 }
 

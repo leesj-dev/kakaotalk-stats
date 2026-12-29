@@ -72,3 +72,19 @@ it("reads a message again when a word it conjugates is no longer taught", () => 
   nounIndexOf(corpus, "morph", () => [], "1");
   expect(index.lists.map((list) => list === undefined)).toEqual([true, true, true, false, true]);
 });
+
+it("counts distinct cold texts and packs known empty lists separately from gaps", () => {
+  const corpus = room();
+  const view = buildView(corpus, fullRange(corpus));
+  const fresh = unreadTexts(view);
+  expect(fresh.size).toBe(4);
+  const index = nounIndexOf(corpus, "morph", () => []);
+  expect(unreadTexts(view, index)).toEqual(fresh);
+  index.lists[0] = ["a", "b", "a"];
+  index.lists[2] = [];
+  index.lists[3] = ["b"];
+  const packed = packNouns(corpus)!;
+  expect([...packed.offsets.subarray(0, 5)]).toEqual([0, 3, 3, 3, 4]);
+  expect([...packed.ids]).toEqual([0, 1, 0, 1]);
+  expect([...packed.known.subarray(0, 4)]).toEqual([1, 0, 1, 1]);
+});
