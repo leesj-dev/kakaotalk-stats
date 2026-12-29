@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { buildReport, buildView, createTokenizer, fullRange } from "../src/analysis";
 import { distinctTexts, nounIndexOf, packNouns, restoreNouns, unreadTexts } from "../src/analysis/nouns";
 import { roomNouns } from "../src/analysis/report";
+import { ALL_CLASSES, NOUNS, PREDICATES } from "../src/analysis/wordClass";
 import type { Corpus } from "../src/parser";
 import { corpusOf } from "./helpers";
 
@@ -35,9 +36,10 @@ it("answers a new range from the saved nouns, without the analyser", async () =>
     lexicon: (w: string) => tokenizer.lexicon(w),
     learn: (w: readonly string[]) => tokenizer.learn(w),
     release: () => undefined,
-    nouns(text: string) {
+    nouns: (text: string) => tokenizer.nouns(text),
+    words(text: string) {
       asked++;
-      return tokenizer.nouns(text);
+      return tokenizer.words(text);
     },
   };
   expect(buildReport(reopened, { tokenizer: watched, range })).toEqual(expected);
@@ -56,12 +58,28 @@ it("gives the same report when the messages were read elsewhere first", async ()
   elsewhere.learn(index.words);
   const unread = unreadTexts(view, index);
   expect(unread.size).toBe(LINES.length);
-  for (const [text, at] of unread) for (const i of at) index.lists[i] = elsewhere.nouns(text);
+  for (const [text, at] of unread) for (const i of at) index.lists[i] = elsewhere.words(text);
 
   expect(unreadTexts(view, index).size).toBe(0);
   expect(buildReport(corpus, { tokenizer })).toEqual(expected);
   tokenizer.release();
   elsewhere.release();
+});
+
+it("ranks the word classes the reader asks for", async () => {
+  const tokenizer = await createTokenizer();
+  const corpus = corpusOf(
+    Array.from({ length: 10 }, (_, i) => ({ ts: i, speaker: "가온", text: "상당히 좋은 것 같음" })),
+  );
+  const { words } = buildReport(corpus, { tokenizer });
+  const ranked = (classes: number) => words!.rankings[classes - 1].top.map((w) => w.word);
+
+  expect(ranked(NOUNS)).toEqual([]);
+  expect(words!.top.map((w) => w.word)).toEqual(["상당히"]);
+  expect(ranked(PREDICATES)).toEqual(["같다", "좋다"]);
+  expect(ranked(ALL_CLASSES)).toEqual(["같다", "상당히", "좋다"]);
+  expect(tokenizer.nouns("상당히 좋은 것 같음")).toEqual([]);
+  tokenizer.release();
 });
 
 it("reads a message again when a word it conjugates is no longer taught", () => {

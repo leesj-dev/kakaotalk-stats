@@ -97,7 +97,7 @@ export function openNounPool(texts: number): NounPool | null {
         const batches = async () => {
           while (next < texts.length) {
             const batch = nextBatch();
-            const found = await remote.nouns(batch);
+            const found = await remote.words(batch);
             if (ended) return; // another one failed, and the caller has moved on
             batch.forEach((text, k) => store(text, found[k]));
             done += batch.length;

@@ -1,18 +1,27 @@
 import { useState } from "react";
 import { crazesOf, type Report, type WordShift } from "../analysis";
+import { ADVERBS, DEFAULT_CLASSES, NOUNS, PREDICATES } from "../analysis/wordClass";
 import { ColumnChart } from "../charts/ColumnChart";
 import { Figure } from "../charts/Figure";
 import { RankedBars, WordRanking } from "../charts/RankedBars";
+import { Checkbox } from "../components/Checkbox";
 import { formatCount } from "../format";
 import { Expressions } from "./Expressions";
 import { Empty, Pair, Section, SpeakerHeading } from "./Section";
 import { useSpeakers } from "./useSpeakers";
 import { WordSearch } from "./WordSearch";
 
+const CLASSES = [
+  { bit: NOUNS, label: "명사" },
+  { bit: ADVERBS, label: "부사" },
+  { bit: PREDICATES, label: "동사, 형용사" },
+];
+
 export function Words({ report }: { report: Report }) {
   const speakers = useSpeakers(report);
   const { words, buzz } = report;
   const [query, setQuery] = useState("");
+  const [classes, setClasses] = useState(DEFAULT_CLASSES);
   if (words === null) return <Empty>단어를 분석하지 못했습니다.</Empty>;
 
   const laughterColumns = Array.from({ length: 10 }, (_, i) => ({
@@ -34,6 +43,7 @@ export function Words({ report }: { report: Report }) {
       list: s.list.filter((w) => !crazes.some((c) => c.word.includes(w.word) || c.stem === w.word)),
     }))
     .filter((s) => s.list.length > 0);
+  const ranking = words.rankings[classes - 1];
   const look = (word: string) => {
     setQuery(word);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -43,37 +53,52 @@ export function Words({ report }: { report: Report }) {
     <Section>
       <WordSearch report={report} query={query} onQuery={setQuery} />
 
-      <Pair>
-        <Figure title="자주 쓴 단어">
-          <RankedBars
-            data={words.top.slice(0, 20).map((w) => ({ key: w.word, label: w.word, value: w.count }))}
-            format={(v) => `${formatCount(v)}번`}
-          />
-        </Figure>
+      <div className="space-y-4">
+        <div role="group" aria-label="순위에 셀 품사" className="flex flex-wrap gap-x-6">
+          {CLASSES.map((c) => (
+            <label key={c.bit} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
+              <Checkbox
+                checked={(classes & c.bit) !== 0}
+                // One has to stay, or there is nothing to rank.
+                onChange={() => setClasses((now) => now ^ c.bit || now)}
+              />
+              {c.label}
+            </label>
+          ))}
+        </div>
 
-        <Figure title="사람별 특징 단어">
-          <div className="space-y-7">
-            {speakers.map((s) => {
-              const list = words.distinctive[s.index].slice(0, 10);
-              if (list.length === 0) return null;
-              const top = list[0].score;
-              return (
-                <div key={s.index}>
-                  <SpeakerHeading name={s.name} color={s.color} className="mb-2.5" />
-                  <WordRanking
-                    words={list.map((w) => ({
-                      word: w.word,
-                      count: w.count,
-                      weight: top === 0 ? 0.5 : w.score / top,
-                    }))}
-                    format={formatCount}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </Figure>
-      </Pair>
+        <Pair>
+          <Figure title="자주 쓴 단어">
+            <RankedBars
+              data={ranking.top.slice(0, 20).map((w) => ({ key: w.word, label: w.word, value: w.count }))}
+              format={(v) => `${formatCount(v)}번`}
+            />
+          </Figure>
+
+          <Figure title="사람별 특징 단어">
+            <div className="space-y-7">
+              {speakers.map((s) => {
+                const list = ranking.distinctive[s.index].slice(0, 10);
+                if (list.length === 0) return null;
+                const top = list[0].score;
+                return (
+                  <div key={s.index}>
+                    <SpeakerHeading name={s.name} color={s.color} className="mb-2.5" />
+                    <WordRanking
+                      words={list.map((w) => ({
+                        word: w.word,
+                        count: w.count,
+                        weight: top === 0 ? 0.5 : w.score / top,
+                      }))}
+                      format={formatCount}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </Figure>
+        </Pair>
+      </div>
 
       {report.moments.habits.some((h) => h.length > 0) && (
         <Figure title="입버릇" note="다섯 번 이상 통째로 되풀이한 말 가운데 그 사람이 남들보다 자주 쓴 것입니다.">

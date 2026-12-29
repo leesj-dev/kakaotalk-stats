@@ -3,9 +3,10 @@ import { plainEndings } from "./endings";
 import { sameInitial, syllableIndex } from "./hangul";
 import { closeUp, normalizeForTokens, type NounReader, type Tokenizer, type TokenizerMode } from "./tokenize";
 import type { View } from "./view";
+import { onlyNouns } from "./wordClass";
 
 /**
- * The nouns of every message, kept with the room.
+ * The nouns, adverbs, verbs and adjectives of every message, kept with the room.
  *
  * Running the morphological analyser is nearly the whole cost of a report,
  * about half a millisecond a message, and its answer does not depend on the
@@ -23,7 +24,7 @@ export interface NounIndex {
 }
 
 /** Bumped when the analyser would read the same message differently; until then saved nouns stay good. */
-export const NOUNS_SCHEMA = 1;
+export const NOUNS_SCHEMA = 2;
 
 /** The index as stored: each distinct noun once, messages as offsets into ids. */
 export interface PackedNouns {
@@ -87,9 +88,11 @@ function inflected(word: string): string {
 
 /** A tokenizer that answers from the index and fills its holes. */
 export function indexedNouns(index: NounIndex, tokenizer: Tokenizer): NounReader {
+  const words = (text: string, i: number) => (index.lists[i] ??= tokenizer.words(text));
   return {
     mode: index.mode,
-    nouns: (text: string, i: number) => (index.lists[i] ??= tokenizer.nouns(text)),
+    words,
+    nouns: (text: string, i: number) => onlyNouns(words(text, i)),
   };
 }
 

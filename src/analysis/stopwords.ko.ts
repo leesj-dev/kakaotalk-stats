@@ -31,6 +31,9 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   "어디",
   "언제",
   "어떻게",
+  "이렇게",
+  "그렇게",
+  "저렇게",
   // 의존명사·형식명사
   "것",
   "거",

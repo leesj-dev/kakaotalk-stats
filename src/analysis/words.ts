@@ -4,6 +4,7 @@ import { emojiIn } from "./emoji";
 import { sum, tally } from "./stats";
 import { laughterRuns, type NounReader, type Tokenizer } from "./tokenize";
 import type { View } from "./view";
+import { ALL_CLASSES, classOf, DEFAULT_CLASSES, NOUNS, plainWord, type WordClasses } from "./wordClass";
 import { foldCounts, PRIOR, topOf, type WordCount } from "./wordCounts";
 import { findShifts, wordsOfMonths, type MonthWords, type WordShift } from "./wordTrends";
 
@@ -29,13 +30,20 @@ export interface LaughterProfile {
   longest: number;
 }
 
-export interface WordReport {
-  mode: Tokenizer["mode"];
-  /** distinct nouns expected in a sample of `VOCABULARY_SAMPLE`; NaN below that */
-  vocabulary: Float64Array;
+/** The word lists a reader can narrow to some word classes. */
+export interface WordRanking {
   top: WordCount[];
   topBySpeaker: WordCount[][];
   distinctive: DistinctiveWord[][];
+}
+
+/** `top`, `topBySpeaker` and `distinctive` are those of `DEFAULT_CLASSES`. */
+export interface WordReport extends WordRanking {
+  mode: Tokenizer["mode"];
+  /** distinct nouns expected in a sample of `VOCABULARY_SAMPLE`; NaN below that */
+  vocabulary: Float64Array;
+  /** one for every choice of classes; `rankings[classes - 1]` */
+  rankings: WordRanking[];
   rising: WordShift[];
   falling: WordShift[];
   /** months with something of their own to say, in order */
@@ -66,6 +74,7 @@ export function analyzeWords(
 
   const bySpeaker = Array.from({ length: speakerCount }, () => new Map<string, number>());
   const overall = new Map<string, number>();
+  /** nouns only, for what is measured on them */
   const tokenTotals = new Uint32Array(speakerCount);
 
   const emojiPer = Array.from({ length: speakerCount }, () => new Map<string, number>());
@@ -115,37 +124,105 @@ export function analyzeWords(
       tally(emojiAll, emoji);
     }
 
-    const nouns = tokenizer.nouns(text, i);
-    if (nouns.length === 0) continue;
+    const words = tokenizer.words(text, i);
+    if (words.length === 0) continue;
 
     const mine = bySpeaker[s];
     const month = monthIndex(corpus.ts[i]);
     let ours = byMonth.get(month);
     if (ours === undefined) byMonth.set(month, (ours = new Map()));
-    for (const word of nouns) {
-      tally(ours, word);
+    for (const word of words) {
       tally(mine, word);
       tally(overall, word);
+      if (classOf(word) !== NOUNS) continue;
+      tally(ours, word);
+      tokenTotals[s]++;
     }
-    tokenTotals[s] += nouns.length;
   }
   onProgress?.(idx.length, idx.length);
 
+  const rankings: WordRanking[] = [];
+  for (let classes = 1; classes <= ALL_CLASSES; classes++) {
+    rankings.push(
+      rank(
+        ofClasses(overall, classes),
+        bySpeaker.map((m) => ofClasses(m, classes)),
+      ),
+    );
+  }
+
+  // Trends, months and vocabulary are about what was talked of: nouns alone.
+  const overallFolded = foldCounts(ofClasses(overall, NOUNS));
+  const label = (key: string) => overallFolded.display.get(key) ?? key;
+  const foldedBySpeaker = bySpeaker.map((m) => foldCounts(ofClasses(m, NOUNS)).counts);
+  const grandTotal = sum(tokenTotals);
+
+  const { rising, falling } = findShifts(byMonth, topOf(overallFolded.counts, SHIFT_CANDIDATES), label);
+
+  // ---- laughter ----
+  const laughter: LaughterProfile[] = [];
+  for (let s = 0; s < speakerCount; s++) {
+    laughter.push({
+      rate: speechMessages[s] === 0 ? 0 : laughMessages[s] / speechMessages[s],
+      tearRate: speechMessages[s] === 0 ? 0 : tearMessages[s] / speechMessages[s],
+      meanLength: laughRuns[s] === 0 ? 0 : laughLengthTotal[s] / laughRuns[s],
+      histogram: laughHistogram[s],
+      letters: laughLengthTotal[s],
+      longest: laughLongest[s],
+    });
+  }
+
+  const vocabulary = new Float64Array(speakerCount).fill(Number.NaN);
+  for (let s = 0; s < speakerCount; s++) {
+    if (tokenTotals[s] < VOCABULARY_SAMPLE) continue;
+    const missed = 1 - VOCABULARY_SAMPLE / tokenTotals[s];
+    vocabulary[s] = 0;
+    for (const n of foldedBySpeaker[s].values()) vocabulary[s] += 1 - missed ** n;
+  }
+
+  return {
+    mode: tokenizer.mode,
+    vocabulary,
+    ...rankings[DEFAULT_CLASSES - 1],
+    rankings,
+    rising,
+    falling,
+    monthly: wordsOfMonths(byMonth, overallFolded.counts, grandTotal, label),
+    emojiTop: topOf(emojiAll, 16),
+    emojiBySpeaker: emojiPer.map((m) => topOf(m, 8)),
+    laughter,
+    domains: topOf(domains, 12),
+  };
+}
+
+/** The words of these classes, unmarked. A word read two ways is counted once. */
+function ofClasses(counts: Map<string, number>, classes: WordClasses): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [word, n] of counts) {
+    if ((classOf(word) & classes) === 0) continue;
+    const plain = plainWord(word);
+    out.set(plain, (out.get(plain) ?? 0) + n);
+  }
+  return out;
+}
+
+function rank(overall: Map<string, number>, bySpeaker: Array<Map<string, number>>): WordRanking {
   // Fold case-only variants before any ranking, so the same word cannot occupy
   // several slots. Everything downstream keys off the folded form.
   const overallFolded = foldCounts(overall);
   const label = (key: string) => overallFolded.display.get(key) ?? key;
   const foldedBySpeaker = bySpeaker.map((m) => foldCounts(m).counts);
 
-  const grandTotal = sum(tokenTotals);
+  const totals = foldedBySpeaker.map((m) => sum(m.values()));
+  const grandTotal = sum(totals);
 
   // ---- distinctive words: log-odds ratio with an informative Dirichlet prior ----
   // Raw frequency answers "what do we talk about"; this answers "what does THIS
   // person say that the others do not".
   const distinctive: DistinctiveWord[][] = [];
-  for (let s = 0; s < speakerCount; s++) {
+  for (let s = 0; s < bySpeaker.length; s++) {
     const mine = foldedBySpeaker[s];
-    const n_i = tokenTotals[s];
+    const n_i = totals[s];
     const scored: DistinctiveWord[] = [];
 
     if (n_i > 0) {
@@ -175,41 +252,9 @@ export function analyzeWords(
     distinctive.push(scored.slice(0, TOP_N));
   }
 
-  const { rising, falling } = findShifts(byMonth, topOf(overallFolded.counts, SHIFT_CANDIDATES), label);
-
-  // ---- laughter ----
-  const laughter: LaughterProfile[] = [];
-  for (let s = 0; s < speakerCount; s++) {
-    laughter.push({
-      rate: speechMessages[s] === 0 ? 0 : laughMessages[s] / speechMessages[s],
-      tearRate: speechMessages[s] === 0 ? 0 : tearMessages[s] / speechMessages[s],
-      meanLength: laughRuns[s] === 0 ? 0 : laughLengthTotal[s] / laughRuns[s],
-      histogram: laughHistogram[s],
-      letters: laughLengthTotal[s],
-      longest: laughLongest[s],
-    });
-  }
-
-  const vocabulary = new Float64Array(speakerCount).fill(Number.NaN);
-  for (let s = 0; s < speakerCount; s++) {
-    if (tokenTotals[s] < VOCABULARY_SAMPLE) continue;
-    const missed = 1 - VOCABULARY_SAMPLE / tokenTotals[s];
-    vocabulary[s] = 0;
-    for (const n of foldedBySpeaker[s].values()) vocabulary[s] += 1 - missed ** n;
-  }
-
   return {
-    mode: tokenizer.mode,
-    vocabulary,
     top: topOf(overallFolded.counts, TOP_N).map((w) => ({ ...w, word: label(w.word) })),
     topBySpeaker: foldedBySpeaker.map((m) => topOf(m, TOP_N).map((w) => ({ ...w, word: label(w.word) }))),
     distinctive,
-    rising,
-    falling,
-    monthly: wordsOfMonths(byMonth, overallFolded.counts, grandTotal, label),
-    emojiTop: topOf(emojiAll, 16),
-    emojiBySpeaker: emojiPer.map((m) => topOf(m, 8)),
-    laughter,
-    domains: topOf(domains, 12),
   };
 }

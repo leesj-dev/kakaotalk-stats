@@ -13,8 +13,8 @@ const api = {
   learn(words: string[]): void {
     tokenizer!.learn(words);
   },
-  nouns(texts: string[]): Array<readonly string[]> {
-    return texts.map((text) => tokenizer!.nouns(text));
+  words(texts: string[]): Array<readonly string[]> {
+    return texts.map((text) => tokenizer!.words(text));
   },
 };
 

@@ -1,11 +1,12 @@
 import { isPredicate, plainEndings } from "./endings";
 import { JOSA_SUFFIXES, KEEP_SINGLE, PROTECTED_NOUNS, STOPWORDS } from "./stopwords.ko";
+import { asAdverb, asPredicate, onlyNouns, plainWord } from "./wordClass";
 
 /**
  * Korean word extraction.
  *
  * A morphological analyser (garu-ko, MIT, ~1.8 MB of WASM + model) segments the
- * text and we keep only the noun morphemes, so 학교, 학교에 and 학교는 count as one
+ * text and we keep the nouns, adverbs, verbs and adjectives, so 학교, 학교에 and 학교는 count as one
  * word. If the WASM fails to load (old browser, blocked asset), a rule-based
  * particle stripper takes over so the feature degrades instead of disappearing.
  */
@@ -22,6 +23,8 @@ export interface Tokenizer {
   readonly mode: TokenizerMode;
   /** Nouns worth counting, already normalised and stopword-filtered. */
   nouns(text: string): readonly string[];
+  /** The nouns and, marked as in `wordClass.ts`, the adverbs, verbs and adjectives. */
+  words(text: string): readonly string[];
   /**
    * Is this a dictionary noun, some other ordinary word, or something the
    * dictionary has never seen? The rule tokenizer has no dictionary, so there
@@ -47,6 +50,7 @@ export interface Tokenizer {
 export interface NounReader {
   readonly mode: Tokenizer["mode"];
   nouns(text: string, i: number): readonly string[];
+  words(text: string, i: number): readonly string[];
 }
 
 /** Spelled without regard to spacing or case. */
@@ -78,7 +82,8 @@ export function normalizeForTokens(text: string, opts: { keepJamo?: boolean } = 
   return opts.keepJamo === true ? out : out.replace(JAMO_RUN, " ");
 }
 
-function keepToken(token: string): boolean {
+function keepToken(word: string): boolean {
+  const token = plainWord(word);
   if (token.length === 0) return false;
   // One Latin letter is never a word; one Hangul syllable sometimes is.
   if (token.length === 1 && !KEEP_SINGLE.has(token)) return false;
@@ -162,6 +167,10 @@ class CachingTokenizer implements Tokenizer {
   }
 
   nouns(text: string): readonly string[] {
+    return onlyNouns(this.words(text));
+  }
+
+  words(text: string): readonly string[] {
     const cached = this.cache.get(text);
     if (cached !== undefined) return cached;
 
@@ -303,6 +312,8 @@ export async function createTokenizer(): Promise<Tokenizer> {
             : token.pos === "SL" || DAY_WORDS.has(token.text) || taught.has(token.text);
           counted = counts;
           if (counts) out.push(token.text);
+          else if (token.pos === "MAG") out.push(asAdverb(token.text));
+          else if (/^V[VA]/.test(token.pos)) out.push(asPredicate(token.text));
         }
         return out;
       },
