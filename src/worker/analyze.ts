@@ -8,10 +8,10 @@ import {
   type Report,
   type Tokenizer,
 } from "../analysis";
-import { hasNouns, unreadTexts } from "../analysis/nouns";
+import { distinctTexts, hasNouns, unreadTexts } from "../analysis/nouns";
 import { groundwork, roomNouns, STAGE_BUZZ, STAGE_WORDS, type Groundwork } from "../analysis/report";
 import type { Corpus } from "../parser";
-import { openNounPool } from "./nounPool";
+import { openNounPool, WORTH_IT } from "./nounPool";
 import type { ProgressFn } from "./types";
 
 let tokenizerPromise: Promise<Tokenizer> | null = null;
@@ -39,14 +39,14 @@ export async function analyze(
   if (morph) {
     progress?.({ stage: STAGE_BUZZ, done: 0, total: 1 });
     const view = buildView(corpus, range ?? fullRange(corpus), roster.excluded);
-    // Start models during dictionary discovery only for enough distinct texts.
-    // Existing indexes need dictionary invalidation before we know the gaps.
-    const fresh = hasNouns(corpus) ? undefined : unreadTexts(view);
-    let pool = fresh ? openNounPool(fresh.size) : null;
+    // A chat that repeats itself has few texts to read. Counting stops as soon as there
+    // are enough, so that a varied one still loads its models from here on. A room read
+    // before has few holes left, if any; that is only known afterwards.
+    let pool = hasNouns(corpus) ? null : openNounPool(distinctTexts(view, WORTH_IT));
     try {
       const index = roomNouns(corpus, tokenizer, roster.excluded);
-      const unread = fresh ?? unreadTexts(view, index);
-      if (!fresh) pool = openNounPool(unread.size);
+      const unread = unreadTexts(view, index);
+      pool ??= openNounPool(unread.size);
       const reading = pool?.read(
         [...unread.keys()],
         index.words,

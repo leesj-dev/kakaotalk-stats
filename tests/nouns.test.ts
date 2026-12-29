@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { buildReport, buildView, createTokenizer, fullRange } from "../src/analysis";
-import { nounIndexOf, packNouns, restoreNouns, unreadTexts } from "../src/analysis/nouns";
+import { distinctTexts, nounIndexOf, packNouns, restoreNouns, unreadTexts } from "../src/analysis/nouns";
 import { roomNouns } from "../src/analysis/report";
 import type { Corpus } from "../src/parser";
 import { corpusOf } from "./helpers";
@@ -76,10 +76,10 @@ it("reads a message again when a word it conjugates is no longer taught", () => 
 it("counts distinct cold texts and packs known empty lists separately from gaps", () => {
   const corpus = room();
   const view = buildView(corpus, fullRange(corpus));
-  const fresh = unreadTexts(view);
-  expect(fresh.size).toBe(4);
+  expect(distinctTexts(view, 100)).toBe(4);
+  expect(distinctTexts(view, 2)).toBe(2);
   const index = nounIndexOf(corpus, "morph", () => []);
-  expect(unreadTexts(view, index)).toEqual(fresh);
+  expect(unreadTexts(view, index).size).toBe(4);
   index.lists[0] = ["a", "b", "a"];
   index.lists[2] = [];
   index.lists[3] = ["b"];

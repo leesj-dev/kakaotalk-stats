@@ -93,11 +93,22 @@ export function indexedNouns(index: NounIndex, tokenizer: Tokenizer): NounReader
   };
 }
 
+/** How many different texts a view holds, counted no further than `enough`. */
+export function distinctTexts(view: View, enough: number): number {
+  const seen = new Set<string>();
+  for (const i of view.idx) {
+    if (isMedia(view.corpus.kind[i])) continue;
+    seen.add(messageText(view.corpus, i));
+    if (seen.size >= enough) break;
+  }
+  return seen.size;
+}
+
 /** The messages of a view nobody has read yet, by text: a chat repeats itself. */
-export function unreadTexts(view: View, index?: NounIndex): Map<string, number[]> {
+export function unreadTexts(view: View, index: NounIndex): Map<string, number[]> {
   const out = new Map<string, number[]>();
   for (const i of view.idx) {
-    if (index?.lists[i] !== undefined || isMedia(view.corpus.kind[i])) continue;
+    if (index.lists[i] !== undefined || isMedia(view.corpus.kind[i])) continue;
     const text = messageText(view.corpus, i);
     const at = out.get(text);
     if (at === undefined) out.set(text, [i]);
