@@ -36,7 +36,7 @@ export interface Overview {
  * Bumped whenever the shape or the meaning of anything in `Report` changes.
  * A cached report from an older build is discarded rather than rendered.
  */
-export const REPORT_SCHEMA = 2;
+export const REPORT_SCHEMA = 3;
 
 export const STAGE_BUZZ = "유행어 찾는 중";
 export const STAGE_WORDS = "단어 분석";

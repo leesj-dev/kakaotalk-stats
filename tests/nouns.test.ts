@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { buildReport, buildView, createTokenizer, fullRange } from "../src/analysis";
 import { distinctTexts, nounIndexOf, packNouns, restoreNouns, unreadTexts } from "../src/analysis/nouns";
 import { roomNouns } from "../src/analysis/report";
-import { ALL_CLASSES, NOUNS, PREDICATES } from "../src/analysis/wordClass";
+import { ALL_CLASSES, NOUNS, plainWord, PREDICATES } from "../src/analysis/wordClass";
 import type { Corpus } from "../src/parser";
 import { corpusOf } from "./helpers";
 
@@ -69,16 +69,25 @@ it("gives the same report when the messages were read elsewhere first", async ()
 it("ranks the word classes the reader asks for", async () => {
   const tokenizer = await createTokenizer();
   const corpus = corpusOf(
-    Array.from({ length: 10 }, (_, i) => ({ ts: i, speaker: "가온", text: "상당히 좋은 것 같음" })),
+    Array.from({ length: 10 }, (_, i) => ({ ts: i, speaker: "가온", text: "😀 상당히 좋은 것 같음." })),
   );
   const { words } = buildReport(corpus, { tokenizer });
   const ranked = (classes: number) => words!.rankings[classes - 1].top.map((w) => w.word);
 
   expect(ranked(NOUNS)).toEqual([]);
   expect(words!.top.map((w) => w.word)).toEqual(["상당히"]);
-  expect(ranked(PREDICATES)).toEqual(["같다", "좋다"]);
-  expect(ranked(ALL_CLASSES)).toEqual(["같다", "상당히", "좋다"]);
+  expect(ranked(PREDICATES)).toEqual(["같음", "좋은"]);
+  expect(ranked(ALL_CLASSES)).toEqual(["같음", "상당히", "좋은"]);
   expect(tokenizer.nouns("상당히 좋은 것 같음")).toEqual([]);
+  tokenizer.release();
+});
+
+it("counts a verb as it was typed, whatever its ending", async () => {
+  const tokenizer = await createTokenizer();
+  const said = (text: string) => tokenizer.words(text).map(plainWord);
+
+  expect(said("😀 좋아용~ 진짜 좋아아아!")).toEqual(["좋아용", "좋아아아"]);
+  expect(said("먹었어용ㅋㅋ")).toEqual(["먹었어용"]);
   tokenizer.release();
 });
 

@@ -174,7 +174,7 @@ class CachingTokenizer implements Tokenizer {
     const cached = this.cache.get(text);
     if (cached !== undefined) return cached;
 
-    const normalized = plainEndings(normalizeForTokens(text));
+    const normalized = normalizeForTokens(text);
     const out = normalized.trim() === "" ? EMPTY : this.read(normalized).filter(keepToken);
 
     if (this.cache.size < CACHE_LIMIT) this.cache.set(text, out);
@@ -229,12 +229,15 @@ function ruleExtract(normalized: string): string[] {
 }
 
 export function createRuleTokenizer(): Tokenizer {
-  return new CachingTokenizer("rule", ruleExtract);
+  return new CachingTokenizer("rule", (normalized) => ruleExtract(plainEndings(normalized)));
 }
 
 interface Morpheme {
   pos: string;
   text: string;
+  /** the space-delimited word it was read in, counted in code points */
+  start: number;
+  end: number;
 }
 
 /**
@@ -244,6 +247,7 @@ interface Morpheme {
  */
 const UNKNOWN_COST = 45;
 const NOUN = /^NN[GP]$/;
+const OUTER_MARKS = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 /** Tagged as adverbs or as nouns depending on the particle: `오늘은`, `오늘 간다`. */
 const DAY_WORDS: ReadonlySet<string> = new Set(["오늘", "어제", "현재"]);
 /** Dictionary gaps in every room. Untaught, 무조건 counts as 조건 and 대부분 as 부분. */
@@ -253,6 +257,19 @@ const PARTICLE_COST = 50;
 /** Cost from which an ending is a wild guess: 비피시이오 as 비피시 + 이오 is 60, 것같더군 56. */
 const ENDING_COST = 60;
 const CONTENT = /^(?:NN|NR|NP|VV|VA|MAG|MAJ|MM|IC|XR|SL)/;
+
+/**
+ * The word as typed at each place in `plainEndings(text)`, after its number
+ * among the words: `3:좋아용`. The endings are put right word by word, and a
+ * rule that splits one leaves both halves pointing at it.
+ */
+function typedWords(text: string): (at: number) => string {
+  const at: string[] = [];
+  text.split(/(\s+)/).forEach((word, k) => {
+    for (let left = Array.from(plainEndings(word)).length; left > 0; left--) at.push(`${k}:${word}`);
+  });
+  return (start) => at[start] ?? "";
+}
 
 /**
  * Load the WASM analyser, falling back to the rule tokenizer on any failure.
@@ -291,14 +308,20 @@ export async function createTokenizer(): Promise<Tokenizer> {
     const tokenizer = new CachingTokenizer(
       "morph",
       (normalized) => {
+        // The analyser needs the usual endings to know a verb; what is counted is what was typed.
+        const plain = plainEndings(normalized);
+        if (plain.trim() === "") return [];
         const out: string[] = [];
         let half = "";
         let counted = false;
-        for (const token of analyze(normalized).tokens) {
+        let typed: ((at: number) => string) | undefined;
+        /** the last predicate counted: 들어갔다 holds two verbs and is one word */
+        let last = "";
+        for (const token of analyze(plain).tokens) {
           // Teaching 대부분 does not stop 대 + 부분, however high its weight.
           const whole = half + token.text;
           const joins =
-            whole !== token.text && (taught.has(whole) || ALWAYS_WHOLE.includes(whole)) && normalized.includes(whole);
+            whole !== token.text && (taught.has(whole) || ALWAYS_WHOLE.includes(whole)) && plain.includes(whole);
           half = token.pos === "XPN" || NOUN.test(token.pos) ? token.text : "";
           if (joins) {
             if (counted) out.pop();
@@ -313,7 +336,12 @@ export async function createTokenizer(): Promise<Tokenizer> {
           counted = counts;
           if (counts) out.push(token.text);
           else if (token.pos === "MAG") out.push(asAdverb(token.text));
-          else if (/^V[VA]/.test(token.pos)) out.push(asPredicate(token.text));
+          else if (/^V[VA]/.test(token.pos)) {
+            typed ??= typedWords(normalized);
+            const word = typed(token.start);
+            if (word !== last) out.push(asPredicate(word.slice(word.indexOf(":") + 1).replace(OUTER_MARKS, "")));
+            last = word;
+          }
         }
         return out;
       },
