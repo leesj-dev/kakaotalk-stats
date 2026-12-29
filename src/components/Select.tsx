@@ -9,7 +9,7 @@ export function Select<Value extends string | number>({
   onChange,
 }: {
   label: string;
-  options: Array<{ value: Value; label: string }>;
+  options: Array<{ value: Value; label: string; disabled?: boolean }>;
   value: Value;
   onChange: (value: Value) => void;
 }) {
@@ -49,7 +49,8 @@ export function Select<Value extends string | number>({
                 <Base.Item
                   key={o.value}
                   value={o.value}
-                  className="flex min-h-10 cursor-pointer select-none items-center gap-3 rounded-xl pl-3 pr-2.5 text-[0.9375rem] text-ink-2 outline-none data-highlighted:bg-paper-deep data-highlighted:text-ink data-selected:font-semibold data-selected:text-ink"
+                  disabled={o.disabled}
+                  className="flex min-h-10 cursor-pointer select-none items-center gap-3 rounded-xl pl-3 pr-2.5 text-[0.9375rem] text-ink-2 outline-none data-highlighted:bg-paper-deep data-highlighted:text-ink data-selected:font-semibold data-selected:text-ink data-disabled:cursor-default data-disabled:opacity-40"
                 >
                   <Base.ItemText className="min-w-0 flex-1 truncate">{o.label}</Base.ItemText>
                   <span className="size-4 shrink-0">

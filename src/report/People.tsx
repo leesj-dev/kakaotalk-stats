@@ -1,3 +1,4 @@
+import { Popover } from "@base-ui/react/popover";
 import { useState } from "react";
 import { titleFloor, type Report } from "../analysis";
 import { DataRow, DataTable } from "../charts/DataTable";
@@ -5,6 +6,7 @@ import { Figure } from "../charts/Figure";
 import { HeatTable } from "../charts/HeatTable";
 import { HourStrip } from "../charts/HourStrip";
 import { Avatar } from "../components/Avatar";
+import { PANEL } from "../components/Popover";
 import { Select } from "../components/Select";
 import { formatCount, formatHour, formatPercent } from "../format";
 import { formatDays, formatShare, MEASURES, type Measure } from "./measures";
@@ -161,12 +163,19 @@ function ProfileCard({ report, speaker }: { report: Report; speaker: SpeakerView
       {p.titles.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-1.5">
           {p.titles.map((t) => (
-            <li
-              key={t.id}
-              title={`${t.caption} ${t.value}`}
-              className="bubble bg-paper px-3 py-1.5 text-sm font-semibold"
-            >
-              {t.label}
+            <li key={t.id}>
+              <Popover.Root>
+                <Popover.Trigger openOnHover delay={100} className="bubble bg-paper px-3 py-1.5 text-sm font-semibold">
+                  {t.label}
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner sideOffset={6} collisionPadding={16} className="z-40">
+                    <Popover.Popup className={`${PANEL} max-w-(--available-width) px-3 py-2 text-[0.8125rem]`}>
+                      {t.caption} {t.value}
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
             </li>
           ))}
         </ul>

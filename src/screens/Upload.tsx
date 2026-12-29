@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { dayIndex } from "../analysis";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Hint } from "../components/Hint";
 import { Segmented } from "../components/Segmented";
 import { formatCount, formatSpan } from "../format";
 import { useSession } from "../store/session";
@@ -219,31 +221,31 @@ export function Upload() {
                       </span>
                       <span className="tnum shrink-0 text-[0.9375rem] text-ink-2">{formatCount(room.messages)}개</span>
                     </button>
-                    <button
-                      type="button"
-                      aria-label={`${room.roomName}에 새 파일 추가`}
-                      title="새 파일 추가"
-                      disabled={busy !== null}
-                      onClick={() => choose(room.roomId)}
-                      className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-ink"
-                    >
-                      <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-                        <path
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          d="M10 4v12M4 10h12"
-                        />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
+                    <Hint text="새 파일 추가">
+                      <button
+                        type="button"
+                        aria-label={`${room.roomName}에 새 파일 추가`}
+                        disabled={busy !== null}
+                        onClick={() => choose(room.roomId)}
+                        className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-ink"
+                      >
+                        <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+                          <path
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            d="M10 4v12M4 10h12"
+                          />
+                        </svg>
+                      </button>
+                    </Hint>
+                    <ConfirmDialog
+                      title={`‘${room.roomName}’ 대화를 삭제할까요?`}
+                      description="이 브라우저에 저장된 대화를 삭제합니다."
+                      confirmLabel="삭제"
+                      onConfirm={() => void removeRoom(room.roomId)}
                       aria-label={`${room.roomName} 삭제`}
-                      onClick={() => {
-                        if (confirm(`‘${room.roomName}’ 대화를 이 브라우저에서 삭제할까요?`))
-                          void removeRoom(room.roomId);
-                      }}
                       className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:text-danger"
                     >
                       <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
@@ -256,7 +258,7 @@ export function Upload() {
                           d="M3.5 5.5h13M8 5.5V3.8c0-.4.3-.8.8-.8h2.4c.5 0 .8.4.8.8v1.7M5.2 5.5l.7 10c0 .8.7 1.5 1.5 1.5h5.2c.8 0 1.5-.7 1.5-1.5l.7-10"
                         />
                       </svg>
-                    </button>
+                    </ConfirmDialog>
                   </div>
                   {room.outdated && (
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-4 text-sm text-ink-2">
@@ -274,15 +276,15 @@ export function Upload() {
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              onClick={() => {
-                if (confirm("저장된 대화를 모두 삭제할까요? 되돌릴 수 없습니다.")) void removeEverything();
-              }}
+            <ConfirmDialog
+              title="저장된 대화를 모두 삭제할까요?"
+              description="되돌릴 수 없습니다."
+              confirmLabel="모두 삭제"
+              onConfirm={() => void removeEverything()}
               className="mt-3 min-h-11 text-sm text-ink-3 hover:text-danger"
             >
               모두 삭제
-            </button>
+            </ConfirmDialog>
           </section>
         )}
       </div>

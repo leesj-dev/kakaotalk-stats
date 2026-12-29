@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Periods, Report, WordUse } from "../analysis";
 import * as worker from "../worker/client";
 import { WordCard } from "./WordCard";
@@ -13,6 +13,7 @@ export function WordSearch({
   query: string;
   onQuery: (query: string) => void;
 }) {
+  const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(query);
   const [found, setFound] = useState<{ use: WordUse; periods: Periods | null } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -49,17 +50,36 @@ export function WordSearch({
           setQuery(draft.trim());
         }}
       >
-        <input
-          type="search"
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            if (e.target.value === "") setQuery("");
-          }}
-          placeholder="단어 찾기"
-          aria-label="단어 찾기"
-          className="min-h-12 w-full min-w-0 max-w-md rounded-2xl bg-paper-deep px-4 placeholder:text-ink-3"
-        />
+        <div className="relative w-full min-w-0 max-w-md">
+          <input
+            ref={input}
+            type="search"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (e.target.value === "") setQuery("");
+            }}
+            placeholder="단어 찾기"
+            aria-label="단어 찾기"
+            className="min-h-12 w-full rounded-2xl bg-paper-deep pl-4 pr-12 placeholder:text-ink-3 [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {draft !== "" && (
+            <button
+              type="button"
+              aria-label="검색어 지우기"
+              onClick={() => {
+                setDraft("");
+                setQuery("");
+                input.current?.focus();
+              }}
+              className="absolute inset-y-0 right-0.5 my-auto grid size-11 place-items-center rounded-xl text-ink-3 hover:text-ink"
+            >
+              <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+                <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" d="m4 4 8 8m0-8-8 8" />
+              </svg>
+            </button>
+          )}
+        </div>
         <button type="submit" disabled={draft.trim() === ""} className="btn min-h-12 rounded-2xl px-5">
           찾기
         </button>

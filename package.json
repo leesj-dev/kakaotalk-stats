@@ -24,6 +24,7 @@
     "idb": "^8.0.3",
     "modern-screenshot": "^4.7.0",
     "react": "^19.2.8",
+    "react-day-picker": "^10.0.3",
     "react-dom": "^19.2.8",
     "zustand": "^5.0.14"
   },

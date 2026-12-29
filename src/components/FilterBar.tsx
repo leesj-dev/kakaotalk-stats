@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { DAY_MS, dayIndex, dayIndexToTs, type Report } from "../analysis";
-import { formatLongDay, formatSpan } from "../format";
+import { dayIndexToParts } from "../analysis/dates";
+import { formatDay, formatLongDay, formatSpan } from "../format";
 import { useSession } from "../store/session";
 import * as worker from "../worker/client";
 import type { SpeakerSummary } from "../worker/client";
+import { Calendar } from "./Calendar";
 import { Popover } from "./Popover";
 import { RangeSlider } from "./RangeSlider";
 import { ScrollArea } from "./ScrollArea";
@@ -69,7 +71,12 @@ export function FilterBar({ report, period = true }: { report: Report; period?: 
   );
 }
 
-const toInput = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+/** The calendar works in local dates; a day index is a date without a time zone. */
+const toDate = (day: number) => {
+  const { year, month, date } = dayIndexToParts(day);
+  return new Date(year, month - 1, date);
+};
+const toDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
 
 function DateFilter({
   first,
@@ -87,12 +94,16 @@ function DateFilter({
   onApply: (from: number, to: number) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [start, setStart] = useState(toInput(from));
-  const [end, setEnd] = useState(toInput(to));
+  const [[start, end], setRange] = useState<[number, number]>([from, to]);
+  /** Which end the next day pressed in the calendar sets. */
+  const [picking, setPicking] = useState<0 | 1>(0);
+  const [month, setMonth] = useState(() => toDate(from));
 
-  const a = Date.parse(start) / DAY_MS;
-  const b = Date.parse(end) / DAY_MS;
-  const valid = a <= b && a >= first && b <= last;
+  const pick = (day: number) => {
+    // An end picked past the other one takes it along.
+    setRange(picking === 0 ? [day, Math.max(day, end)] : [Math.min(day, start), day]);
+    setPicking(picking === 0 ? 1 : 0);
+  };
 
   return (
     <Popover
@@ -100,44 +111,53 @@ function DateFilter({
       label="날짜 선택"
       open={open}
       onOpenChange={setOpen}
-      className="p-4 sm:w-80"
+      className="max-h-(--available-height) overflow-y-auto p-4 sm:w-80"
     >
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           setOpen(false);
-          onApply(a, b);
+          onApply(start, end);
         }}
       >
         <RangeSlider
           min={first}
           max={last}
-          value={valid ? [a, b] : [from, to]}
-          onChange={([s, e]) => {
-            setStart(toInput(s));
-            setEnd(toInput(e));
+          value={[start, end]}
+          onChange={(range) => {
+            setRange(range);
+            setMonth(toDate(range[0] === start ? range[1] : range[0]));
           }}
           format={formatLongDay}
         />
-        {[
-          { label: "시작", value: start, set: setStart },
-          { label: "끝", value: end, set: setEnd },
-        ].map((field) => (
-          <label key={field.label} className="grid grid-cols-[2.5rem_1fr] items-center text-sm font-semibold">
-            {field.label}
-            <input
-              type="date"
-              required
-              min={toInput(first)}
-              max={toInput(last)}
-              value={field.value}
-              onChange={(e) => field.set(e.target.value)}
-              className="min-h-11 w-full rounded-xl bg-paper-deep px-3 font-normal"
-            />
-          </label>
-        ))}
-        <button type="submit" disabled={!valid} className="btn btn-now">
+        <div className="grid grid-cols-2 gap-2">
+          {(["시작", "끝"] as const).map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={picking === i}
+              onClick={() => {
+                setPicking(i as 0 | 1);
+                setMonth(toDate(i === 0 ? start : end));
+              }}
+              className="flex min-h-14 flex-col items-start justify-center rounded-xl border-2 border-transparent bg-paper-deep px-3 aria-pressed:border-ink"
+            >
+              <span className="text-[0.8125rem] text-ink-3">{label}</span>
+              <span className="tnum text-sm font-semibold">{formatDay(i === 0 ? start : end)}</span>
+            </button>
+          ))}
+        </div>
+        <Calendar
+          selected={{ from: toDate(start), to: toDate(end) }}
+          onSelect={(_, day) => pick(toDay(day))}
+          month={month}
+          onMonthChange={setMonth}
+          startMonth={toDate(first)}
+          endMonth={toDate(last)}
+          disabled={[{ before: toDate(first) }, { after: toDate(last) }]}
+        />
+        <button type="submit" className="btn btn-now">
           적용
         </button>
       </form>

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode, type RefObject } from "react";
 import { exportNodeToPng } from "../components/exportPng";
+import { Hint } from "../components/Hint";
 
 /**
  * The room name every figure prefixes its exported filename with. Supplied once
@@ -43,25 +44,26 @@ export function SaveImage({
           저장하지 못했습니다.
         </span>
       )}
-      <button
-        type="button"
-        onClick={() => void save()}
-        disabled={state === "saving"}
-        aria-label={`${title} 이미지로 저장`}
-        title="이미지로 저장"
-        className={`grid size-9 place-items-center rounded-[0.9rem] transition-colors disabled:opacity-50 ${className}`}
-      >
-        <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M8 2v7m0 0L5.4 6.4M8 9l2.6-2.6M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10"
-          />
-        </svg>
-      </button>
+      <Hint text="이미지로 저장">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={state === "saving"}
+          aria-label={`${title} 이미지로 저장`}
+          className={`grid size-9 place-items-center rounded-[0.9rem] transition-colors disabled:opacity-50 ${className}`}
+        >
+          <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+            <path
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M8 2v7m0 0L5.4 6.4M8 9l2.6-2.6M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10"
+            />
+          </svg>
+        </button>
+      </Hint>
     </span>
   );
 }

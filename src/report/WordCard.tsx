@@ -3,8 +3,10 @@ import { dayIndex, dayIndexToParts, type Periods, type Report, type WordUse } fr
 import { seriesColor } from "../charts/palette";
 import { RankedBars } from "../charts/RankedBars";
 import { SaveImage } from "../charts/SaveImage";
+import { Tooltip } from "../charts/Tooltip";
 import { monthTicks } from "../charts/scale";
 import { useMeasure } from "../charts/useMeasure";
+import { useTooltip } from "../charts/useTooltip";
 import { Avatar } from "../components/Avatar";
 import { formatCount, formatPeriod, formatShortDay } from "../format";
 
@@ -29,6 +31,8 @@ export function WordCard({
 }) {
   const card = useRef<HTMLElement>(null);
   const [ref, width] = useMeasure<HTMLDivElement>();
+  const chart = useRef<HTMLDivElement>(null);
+  const { tip, show, hide } = useTooltip(chart);
   const sameYear =
     dayIndexToParts(dayIndex(report.range.from)).year === dayIndexToParts(dayIndex(report.range.to)).year;
   const top = Math.max(1, ...use.uses);
@@ -65,33 +69,38 @@ export function WordCard({
 
         {periods !== null && (
           <div ref={ref}>
-            <div
-              role="img"
-              aria-label={`${use.word}의 ${periods.unit === "week" ? "주별" : "월별"} 사용량`}
-              className="flex h-40 items-end gap-px sm:h-48 sm:gap-1"
-            >
-              {use.uses.map((n, i) => (
-                <div
-                  key={periods.keys[i]}
-                  title={`${formatPeriod(periods.unit, periods.keys[i])} ${formatCount(n)}번`}
-                  className="flex h-full flex-1 items-end"
-                >
+            <div ref={chart} className="relative" onMouseLeave={hide}>
+              <div
+                role="img"
+                aria-label={`${use.word}의 ${periods.unit === "week" ? "주별" : "월별"} 사용량`}
+                className="flex h-40 items-end gap-px sm:h-48 sm:gap-1"
+              >
+                {use.uses.map((n, i) => (
                   <div
-                    className="w-full rounded-t-[3px]"
-                    style={{
-                      height: n === 0 ? 3 : `max(4px, ${(n / top) * 100}%)`,
-                      background:
-                        n === 0
-                          ? now
-                            ? "var(--c-now-track)"
-                            : "var(--c-mark)"
-                          : now
-                            ? "var(--c-now-mark)"
-                            : "var(--c-mark-strong)",
-                    }}
-                  />
-                </div>
-              ))}
+                    key={periods.keys[i]}
+                    onMouseMove={(e) => show(e, `${formatPeriod(periods.unit, periods.keys[i])} ${formatCount(n)}번`)}
+                    className="flex h-full flex-1 items-end"
+                  >
+                    <div
+                      className="w-full rounded-t-[3px]"
+                      style={{
+                        height: n === 0 ? 3 : `max(4px, ${(n / top) * 100}%)`,
+                        background:
+                          n === 0
+                            ? now
+                              ? "var(--c-now-track)"
+                              : "var(--c-mark)"
+                            : now
+                              ? "var(--c-now-mark)"
+                              : "var(--c-mark-strong)",
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="text-ink">
+                <Tooltip tip={tip} width={width} />
+              </div>
             </div>
             <div className={`relative mt-2 h-5 text-[0.8125rem] ${sub}`}>
               {monthTicks(periods, width).map((t) => (

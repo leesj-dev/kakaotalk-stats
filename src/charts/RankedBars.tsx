@@ -43,7 +43,6 @@ export function RankedBars({ data, format, large = false }: RankedBarsProps) {
       {data.map((d) => (
         <li
           key={d.key}
-          title={d.sub}
           className="grid items-center gap-3"
           style={{ gridTemplateColumns: `${labels}rem minmax(0, 1fr)` }}
         >
